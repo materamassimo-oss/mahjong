@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mahjong Solitaire</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: white;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .controls {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #5568d3;
+        }
+
+        .info {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .game-container {
+            position: relative;
+            background: rgba(255,255,255,0.1);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+        }
+
+        .board {
+            position: relative;
+            width: 800px;
+            height: 500px;
+        }
+
+        .tile {
+            position: absolute;
+            width: 50px;
+            height: 66px;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 38px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 3px 3px 8px rgba(0,0,0,0.3);
+            user-select: none;
+        }
+
+        .tile:hover {
+            transform: translateY(-3px);
+            box-shadow: 5px 5px 12px rgba(0,0,0,0.4);
+        }
+
+        .tile.selected {
+            background: #ffd700;
+            border-color: #ff6b6b;
+            transform: translateY(-5px);
+        }
+
+        .tile.matched {
+            animation: fadeOut 0.5s forwards;
+        }
+
+        .tile.blocked {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .tile.hint {
+            animation: pulse 1s infinite;
+            border-color: #00ff00;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.6);
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 20px rgba(0, 255, 0, 0.6);
+            }
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 0 30px rgba(0, 255, 0, 0.8);
+            }
+        }
+
+        @keyframes fadeOut {
+            to {
+                opacity: 0;
+                transform: scale(0.5);
+            }
+        }
+
+        .win-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            text-align: center;
+            display: none;
+        }
+
+        .win-message.show {
+            display: block;
+            animation: popup 0.3s;
+        }
+
+        @keyframes popup {
+            from {
+                transform: translate(-50%, -50%) scale(0.8);
+                opacity: 0;
+            }
+            to {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .win-message h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 32px;
+        }
+
+        .win-message button {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🀄 Mahjong Solitaire</h1>
+    
+    <div class="controls">
+        <button onclick="newGame()">Nuova Partita</button>
+        <button onclick="showHint()">💡 Mossa Suggerita</button>
+        <div class="info">
+            Tessere Rimaste: <span id="tilesLeft">0</span>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <div class="board" id="board"></div>
+    </div>
+
+    <div class="win-message" id="winMessage">
+        <h2>🎉 Hai Vinto! 🎉</h2>
+        <p>Complimenti! Hai completato il gioco!</p>
+        <button onclick="newGame()">Gioca Ancora</button>
+    </div>
+
+    <script>
+        // Simboli Mahjong
+        const symbols = ['🀀', '🀁', '🀂', '🀃', '🀄', '🀅', '🀆', '🀇', '🀈', '🀉', '🀊', '🀋', '🀌', '🀍', '🀎', '🀏', '🀐', '🀑'];
+        
+        let tiles = [];
+        let selectedTile = null;
+        let matchedCount = 0;
+
+        // Layout tradizionale Mahjong (semplificato)
+        const layout = [
+            // Layer 0 (base)
+            {x: 1, y: 0, z: 0}, {x: 2, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0}, {x: 7, y: 0, z: 0}, {x: 8, y: 0, z: 0}, {x: 9, y: 0, z: 0}, {x: 10, y: 0, z: 0}, {x: 11, y: 0, z: 0}, {x: 12, y: 0, z: 0},
+            {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0}, {x: 9, y: 1, z: 0}, {x: 10, y: 1, z: 0}, {x: 11, y: 1, z: 0},
+            {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0}, {x: 9, y: 2, z: 0}, {x: 10, y: 2, z: 0}, {x: 11, y: 2, z: 0}, {x: 12, y: 2, z: 0},
+            {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0}, {x: 9, y: 3, z: 0}, {x: 10, y: 3, z: 0}, {x: 11, y: 3, z: 0},
+            {x: 1, y: 4, z: 0}, {x: 2, y: 4, z: 0}, {x: 3, y: 4, z: 0}, {x: 4, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0}, {x: 7, y: 4, z: 0}, {x: 8, y: 4, z: 0}, {x: 9, y: 4, z: 0}, {x: 10, y: 4, z: 0}, {x: 11, y: 4, z: 0}, {x: 12, y: 4, z: 0},
+            // Layer 1
+            {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1}, {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1}, {x: 9, y: 1, z: 1}, {x: 10, y: 1, z: 1},
+            {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1}, {x: 8, y: 2, z: 1}, {x: 9, y: 2, z: 1}, {x: 10, y: 2, z: 1},
+            {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1}, {x: 7, y: 3, z: 1}, {x: 8, y: 3, z: 1}, {x: 9, y: 3, z: 1}, {x: 10, y: 3, z: 1},
+            // Layer 2
+            {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2}, {x: 7, y: 1, z: 2}, {x: 8, y: 1, z: 2},
+            {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}, {x: 7, y: 2, z: 2}, {x: 8, y: 2, z: 2},
+            {x: 5, y: 3, z: 2}, {x: 6, y: 3, z: 2}, {x: 7, y: 3, z: 2}, {x: 8, y: 3, z: 2},
+            // Layer 3
+            {x: 6, y: 2, z: 3}, {x: 7, y: 2, z: 3}
+        ];
+
+        function newGame() {
+            tiles = [];
+            selectedTile = null;
+            matchedCount = 0;
+            document.getElementById('board').innerHTML = '';
+            document.getElementById('winMessage').classList.remove('show');
+            
+            // Crea coppie di tessere
+            const totalTiles = layout.length;
+            const symbolPool = [];
+            
+            while (symbolPool.length < totalTiles) {
+                symbols.forEach(symbol => {
+                    if (symbolPool.length < totalTiles) {
+                        symbolPool.push(symbol);
+                        if (symbolPool.length < totalTiles) {
+                            symbolPool.push(symbol);
+                        }
+                    }
+                });
+            }
+            
+            // Mescola
+            symbolPool.sort(() => Math.random() - 0.5);
+            
+            // Crea tessere
+            layout.forEach((pos, index) => {
+                const tile = {
+                    id: index,
+                    symbol: symbolPool[index],
+                    x: pos.x,
+                    y: pos.y,
+                    z: pos.z,
+                    matched: false
+                };
+                tiles.push(tile);
+            });
+            
+            renderBoard();
+            updateTilesLeft();
+        }
+
+        function renderBoard() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            
+            tiles.forEach(tile => {
+                if (tile.matched) return;
+                
+                const tileEl = document.createElement('div');
+                tileEl.className = 'tile';
+                tileEl.textContent = tile.symbol;
+                tileEl.dataset.id = tile.id;
+                
+                const left = tile.x * 54 - tile.z * 3;
+                const top = tile.y * 70 - tile.z * 3;
+                
+                tileEl.style.left = left + 'px';
+                tileEl.style.top = top + 'px';
+                tileEl.style.zIndex = tile.z;
+                
+                if (!isTileFree(tile)) {
+                    tileEl.classList.add('blocked');
+                } else {
+                    tileEl.onclick = () => selectTile(tile);
+                }
+                
+                board.appendChild(tileEl);
+            });
+        }
+
+        function isTileFree(tile) {
+            // Controlla se c'è una tessera sopra
+            const hasAbove = tiles.some(t => 
+                !t.matched && 
+                t.z === tile.z + 1 && 
+                Math.abs(t.x - tile.x) < 1 && 
+                Math.abs(t.y - tile.y) < 1
+            );
+            
+            if (hasAbove) return false;
+            
+            // Controlla se è bloccata sui lati
+            const leftBlocked = tiles.some(t => 
+                !t.matched && 
+                t.z === tile.z && 
+                t.x === tile.x - 1 && 
+                t.y === tile.y
+            );
+            
+            const rightBlocked = tiles.some(t => 
+                !t.matched && 
+                t.z === tile.z && 
+                t.x === tile.x + 1 && 
+                t.y === tile.y
+            );
+            
+            return !(leftBlocked && rightBlocked);
+        }
+
+        function selectTile(tile) {
+            if (!isTileFree(tile)) return;
+            
+            // Rimuovi eventuali suggerimenti quando l'utente clicca
+            document.querySelectorAll('.tile.hint').forEach(el => {
+                el.classList.remove('hint');
+            });
+            
+            const tileEl = document.querySelector(`[data-id="${tile.id}"]`);
+            
+            if (selectedTile === null) {
+                selectedTile = tile;
+                tileEl.classList.add('selected');
+            } else if (selectedTile.id === tile.id) {
+                selectedTile = null;
+                tileEl.classList.remove('selected');
+            } else if (selectedTile.symbol === tile.symbol) {
+                // Match trovato!
+                const prevTileEl = document.querySelector(`[data-id="${selectedTile.id}"]`);
+                
+                prevTileEl.classList.add('matched');
+                tileEl.classList.add('matched');
+                
+                tiles.find(t => t.id === selectedTile.id).matched = true;
+                tiles.find(t => t.id === tile.id).matched = true;
+                
+                selectedTile = null;
+                matchedCount += 2;
+                
+                setTimeout(() => {
+                    renderBoard();
+                    updateTilesLeft();
+                    checkWin();
+                }, 500);
+            } else {
+                // Simboli diversi
+                const prevTileEl = document.querySelector(`[data-id="${selectedTile.id}"]`);
+                prevTileEl.classList.remove('selected');
+                selectedTile = tile;
+                tileEl.classList.add('selected');
+            }
+        }
+
+        function updateTilesLeft() {
+            const remaining = tiles.filter(t => !t.matched).length;
+            document.getElementById('tilesLeft').textContent = remaining;
+        }
+
+        function checkWin() {
+            if (tiles.every(t => t.matched)) {
+                setTimeout(() => {
+                    document.getElementById('winMessage').classList.add('show');
+                }, 300);
+            }
+        }
+
+        function showHint() {
+            // Rimuovi eventuali suggerimenti precedenti
+            document.querySelectorAll('.tile.hint').forEach(el => {
+                el.classList.remove('hint');
+            });
+
+            // Trova tutte le tessere libere
+            const freeTiles = tiles.filter(t => !t.matched && isTileFree(t));
+            
+            // Cerca una coppia corrispondente
+            for (let i = 0; i < freeTiles.length; i++) {
+                for (let j = i + 1; j < freeTiles.length; j++) {
+                    if (freeTiles[i].symbol === freeTiles[j].symbol) {
+                        // Trovata una coppia! Evidenziala
+                        const tile1El = document.querySelector(`[data-id="${freeTiles[i].id}"]`);
+                        const tile2El = document.querySelector(`[data-id="${freeTiles[j].id}"]`);
+                        
+                        if (tile1El && tile2El) {
+                            tile1El.classList.add('hint');
+                            tile2El.classList.add('hint');
+                            
+                            // Rimuovi il suggerimento dopo 3 secondi
+                            setTimeout(() => {
+                                tile1El.classList.remove('hint');
+                                tile2El.classList.remove('hint');
+                            }, 3000);
+                            
+                            return; // Mostra solo una coppia
+                        }
+                    }
+                }
+            }
+            
+            // Nessuna mossa disponibile
+            alert('Nessuna mossa disponibile! Prova a ricominciare.');
+        }
+
+        // Avvia il gioco
+        newGame();
+    </script>
+</body>
+</html>

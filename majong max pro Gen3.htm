@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mahjong Solitaire Mobile Ready</title>
+    <style>
+        :root {
+            --tile-w-desktop: 64px;
+            --tile-h-desktop: 86px;
+            --tile-w-mobile: 42px;
+            --tile-h-mobile: 58px;
+            --primary: #667eea;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at center, #2c3e50 0%, #000000 100%);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden; /* Blocca scroll pagina intera */
+            color: white;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- UI START SCREEN --- */
+        .screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            overflow-y: auto;
+        }
+        .screen.active { display: flex; }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            padding: 20px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 600px;
+            border: 1px solid rgba(255,255,255,0.15);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 15px;
+            background: linear-gradient(to right, #a18cd1 0%, #fbc2eb 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Controls */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+            text-align: left;
+        }
+
+        select, button {
+            width: 100%; padding: 12px; border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.4); color: white; font-size: 1rem;
+        }
+
+        button.primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none; font-weight: bold; margin-top: 10px;
+        }
+
+        /* Levels Grid */
+        .levels-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .lvl-btn {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            padding: 10px;
+            cursor: pointer;
+        }
+        .lvl-btn.locked { opacity: 0.4; }
+
+        /* --- GAME AREA --- */
+        #gameView {
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden; /* Importante: nasconde ciò che esce */
+            cursor: grab;
+        }
+        #gameView:active { cursor: grabbing; }
+
+        /* Il contenitore che spostiamo col dito */
+        .board-mover {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 0; height: 0;
+            transform-style: preserve-3d;
+        }
+
+        .board {
+            position: absolute;
+            transform: translate(-50%, -50%); /* Centra la board rispetto al mover */
+            width: 1000px; /* Area virtuale grande */
+            height: 1000px;
+            transform-style: preserve-3d;
+        }
+
+        .tile {
+            position: absolute;
+            width: var(--tile-w-desktop);
+            height: var(--tile-h-desktop);
+            background: linear-gradient(145deg, #fdfbf7 0%, #e8e4dc 100%);
+            border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 42px;
+            box-shadow: 
+                1px 1px 0 #bbb, 2px 2px 0 #bbb, 3px 3px 0 #aaa, 
+                4px 4px 0 #999, 5px 5px 0 #888, 6px 6px 12px rgba(0,0,0,0.5);
+            transition: transform 0.1s, filter 0.1s;
+            z-index: 1;
+            border: 1px solid rgba(0,0,0,0.15);
+        }
+
+        /* Colori Tessere */
+        .tile span { display: block; transform: translateY(-3px); font-family: "Segoe UI Emoji", sans-serif; text-shadow: 0px 1px 1px rgba(0,0,0,0.1); }
+        .suit-wan { color: #c0392b; } .suit-bamboo { color: #27ae60; } .suit-dots { color: #2980b9; }
+        .suit-wind { color: #2c3e50; } .suit-dragon-red { color: #e74c3c; } .suit-dragon-green { color: #2ecc71; }
+        .suit-dragon-white { color: #1034a6; } .suit-flower { color: #8e44ad; } .suit-season { color: #d35400; }
+
+        /* Stati */
+        .tile.selected {
+            background: #fff; border: 2px solid #ff6b6b;
+            transform: translate(-4px, -12px) !important;
+            box-shadow: 0 0 20px rgba(255, 107, 107, 0.8); z-index: 2000 !important;
+        }
+        .tile.blocked { filter: brightness(0.7) grayscale(0.6); color: rgba(0,0,0,0.4); }
+        .tile.matched { animation: popOut 0.4s forwards; }
+        @keyframes popOut { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
+        .tile.shake { animation: shake 0.4s; }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+
+        /* HUD */
+        .hud-bar {
+            position: absolute; top: 0; left: 0; right: 0;
+            padding: 10px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+            display: flex; justify-content: space-between; align-items: center;
+            z-index: 200;
+        }
+        .stats-group { display: flex; gap: 10px; font-size: 0.9rem; }
+        .btn-group { display: flex; gap: 8px; }
+        .hud-btn { padding: 6px 12px; font-size: 1.2rem; width: auto; background: rgba(255,255,255,0.15); border:none; }
+
+        /* Mobile Adjustments */
+        @media (max-width: 768px) {
+            .tile { width: var(--tile-w-mobile); height: var(--tile-h-mobile); font-size: 28px; }
+            .stats-group { font-size: 0.8rem; gap: 5px; flex-direction: column; align-items: flex-start; }
+            .hud-btn { padding: 5px 10px; font-size: 1rem; }
+        }
+        
+        /* Gestione Touch */
+        .move-hint {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 20px; font-size: 0.8rem;
+            pointer-events: none; opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="menuScreen" class="screen active">
+        <div class="panel">
+            <h1>🀄 Mahjong Mobile</h1>
+            <div class="options-grid">
+                <select id="tileSetSelect" onchange="updatePreview()">
+                    <option value="mahjong">🀄 Classico</option>
+                    <option value="animals">🐼 Animali</option>
+                    <option value="food">🍔 Cibo</option>
+                    <option value="sports">⚽ Sport</option>
+                </select>
+                <select id="gameMode">
+                    <option value="simple">🟢 Relax</option>
+                    <option value="classic">🔵 Classica</option>
+                </select>
+            </div>
+            <div id="previewTiles" style="font-size:1.5rem; margin-bottom:10px;"></div>
+            <div class="levels-container" id="levelsGrid"></div>
+            <button onclick="resetProgress()" style="margin-top:15px; background:#c0392b; font-size:0.8rem; width:auto;">🗑️ Reset Dati</button>
+        </div>
+    </div>
+
+    <div class="hud-bar" id="gameHud" style="display:none;">
+        <button class="hud-btn" onclick="backToMenu()">🏠</button>
+        <div class="stats-group">
+            <div id="timerDisplay">00:00</div>
+            <div id="scoreDisplay">Pts: 0</div>
+        </div>
+        <div class="btn-group">
+            <button class="hud-btn" onclick="undoMove()" id="undoBtn" disabled>↩️</button>
+            <button class="hud-btn" onclick="showHint()">💡</button>
+        </div>
+    </div>
+
+    <div id="gameView">
+        <div class="board-mover" id="boardMover">
+            <div class="board" id="board"></div>
+        </div>
+        <div class="move-hint">☝️ Trascina per muovere il tavolo</div>
+    </div>
+
+    <div id="winScreen" class="screen">
+        <div class="panel">
+            <h1 style="font-size:3rem; margin:0;">🎉</h1>
+            <h2>Livello Completato!</h2>
+            <div id="winStars" style="font-size:2.5rem; margin:10px 0; color:gold;"></div>
+            <p id="winDetails" style="color:#ccc;"></p>
+            <button class="primary" onclick="nextLevel()">Prossimo Livello ➡️</button>
+            <button onclick="backToMenu()" style="margin-top:10px;">Menu</button>
+        </div>
+    </div>
+
+<script>
+    /* --- CONFIG --- */
+    const tileSets = {
+        mahjong: ['🀀','🀁','🀂','🀃','🀄','🀅','🀆','🀇','🀈','🀉','🀊','🀋','🀌','🀍','🀎','🀏','🀐','🀑','🀒','🀓','🀔','🀕','🀖','🀗','🀘','🀙','🀚','🀛','🀜','🀝','🀞','🀟','🀠','🀡','🌸','🌹','🍁','❄️'],
+        animals: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🐦','🦆','🦅','🦉','🦇','🐺','🐗','🐴','🦄','🐝','🐛','🦋','🐌','🐞','🐜'],
+        food: ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🍆','🥑','🥦','🥬','🥒','🌶️','🌽','🥕','🧄','🧅','🥔','🥐','🥯','🍞'],
+        sports: ['⚽','🏀','🏈','⚾','🥎','🎾','🏐','🏉','🎱','🏓','🏸','🏒','🥊','🥋','⛸️','🎿','⛷️','🏂','🏋️','🤼','🤸','🤺','🏌️','🏇','🏄','🏊','🤽','🚣','🧗','🚴','🚵']
+    };
+
+    const layouts = {
+        turtle: () => {
+            let p = [];
+            for(let x=0; x<14; x++) for(let y=0; y<10; y++) if((x>2 && x<11 && y>0 && y<9) || (x>0 && x<3 && y>3 && y<6) || (x>10 && x<13 && y>3 && y<6) || (x==6 && y==9) || (x==7 && y==9) || (x==6 && y==0) || (x==7 && y==0)) p.push({x,y,z:0});
+            for(let x=4; x<10; x++) for(let y=2; y<8; y++) p.push({x,y,z:1});
+            for(let x=5; x<9; x++) for(let y=3; y<7; y++) p.push({x,y,z:2});
+            for(let x=6; x<8; x++) for(let y=4; y<6; y++) p.push({x,y,z:3});
+            p.push({x:6.5, y:4.5, z:4});
+            return p;
+        },
+        pyramid: () => {
+            let p = [];
+            for(let l=0; l<5; l++) for(let x=l; x<12-l; x++) for(let y=l; y<10-l; y++) p.push({x,y,z:l});
+            return p;
+        },
+        walls: () => {
+            let p = [];
+            for(let z=0; z<3; z++) { for(let x=0; x<14; x+=2) p.push({x, y:2, z}); for(let x=0; x<14; x+=2) p.push({x, y:6, z}); }
+            for(let y=3; y<6; y++) { p.push({x:0, y, z:0}); p.push({x:12, y, z:0}); }
+            return p;
+        },
+        arena: () => {
+            let p = [];
+            for(let x=0; x<12; x++) for(let y=0; y<8; y++) {
+                let z=0; if(x==0||x==11||y==0||y==7) z=3; else if(x==1||x==10||y==1||y==6) z=2; else if(x==2||x==9||y==2||y==5) z=1;
+                p.push({x,y,z});
+            }
+            return p;
+        }
+    };
+
+    const levels = [
+        {id:1, name:"Mura", layout:'walls', target:180},
+        {id:2, name:"Piramide", layout:'pyramid', target:240},
+        {id:3, name:"Tartaruga", layout:'turtle', target:300},
+        {id:4, name:"Arena", layout:'arena', target:360}
+    ];
+
+    /* --- STATE --- */
+    let gs = { lvl: 1, tiles: [], hist: [], score: 0, sel: null, start: 0, interval: null, prog: JSON.parse(localStorage.getItem('mj_mob_v1')) || {} };
+    
+    /* --- AUDIO --- */
+    const Aud = {
+        ctx: null,
+        play: function(t) {
+            if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            if(this.ctx.state==='suspended') this.ctx.resume();
+            const tm=this.ctx.currentTime, o=this.ctx.createOscillator(), g=this.ctx.createGain();
+            o.connect(g); g.connect(this.ctx.destination);
+            if(t==='c'){ o.type='sine'; o.freq(800,tm); g.env(0.1,tm,0.05); o.start(tm); o.stop(tm+0.05); }
+            else if(t==='m'){ o.type='triangle'; o.ramp(400,800,tm,0.2); g.env(0.1,tm,0.3); o.start(tm); o.stop(tm+0.3); }
+            else if(t==='e'){ o.type='sawtooth'; o.freq(150,tm); g.env(0.1,tm,0.15); o.start(tm); o.stop(tm+0.15); }
+            else if(t==='w'){ [523,659,783].forEach((f,i)=>{ let os=this.ctx.createOscillator(),gn=this.ctx.createGain(); os.connect(gn); gn.connect(this.ctx.destination); os.frequency.value=f; gn.gain.setValueAtTime(0.1,tm+i*0.1); gn.gain.linearRampToValueAtTime(0,tm+i*0.1+0.2); os.start(tm+i*0.1); os.stop(tm+i*0.1+0.2); }); }
+        }
+    };
+    // Audio helpers
+    AudioNode.prototype.freq = function(v,t){this.frequency.setValueAtTime(v,t);};
+    AudioNode.prototype.ramp = function(v1,v2,t,d){this.frequency.setValueAtTime(v1,t);this.frequency.linearRampToValueAtTime(v2,t+d);};
+    AudioNode.prototype.env = function(v,t,d){this.gain.setValueAtTime(v,t);this.gain.linearRampToValueAtTime(0,t+d);};
+
+    /* --- PAN & ZOOM LOGIC --- */
+    const View = {
+        el: document.getElementById('boardMover'),
+        x: 0, y: 0, scale: 1, isDragging: false, startX: 0, startY: 0,
+        init: function() {
+            const area = document.getElementById('gameView');
+            // Touch
+            area.addEventListener('touchstart', e => this.start(e.touches[0].clientX, e.touches[0].clientY), {passive: false});
+            area.addEventListener('touchmove', e => { e.preventDefault(); this.move(e.touches[0].clientX, e.touches[0].clientY); }, {passive: false});
+            area.addEventListener('touchend', () => this.end());
+            // Mouse
+            area.addEventListener('mousedown', e => this.start(e.clientX, e.clientY));
+            area.addEventListener('mousemove', e => this.move(e.clientX, e.clientY));
+            area.addEventListener('mouseup', () => this.end());
+            area.addEventListener('mouseleave', () => this.end());
+        },
+        start: function(cx, cy) {
+            // Ignora se clicchiamo su una tessera (lasciamo gestire l'evento click)
+            // Ma permettiamo il drag se si inizia a muovere
+            this.isDragging = true;
+            this.startX = cx - this.x;
+            this.startY = cy - this.y;
+            document.getElementById('gameView').style.cursor = 'grabbing';
+        },
+        move: function(cx, cy) {
+            if(!this.isDragging) return;
+            this.x = cx - this.startX;
+            this.y = cy - this.startY;
+            this.update();
+        },
+        end: function() {
+            this.isDragging = false;
+            document.getElementById('gameView').style.cursor = 'grab';
+        },
+        center: function() {
+            this.x = 0; this.y = 0; this.scale = window.innerWidth < 768 ? 0.8 : 1;
+            this.update();
+        },
+        update: function() {
+            this.el.style.transform = `translate(${this.x}px, ${this.y}px) scale(${this.scale})`;
+        }
+    };
+    View.init();
+
+    /* --- GAMEPLAY --- */
+    function getCol(s) {
+        const i = tileSets.mahjong.indexOf(s);
+        if(i<0) return '';
+        if(i<=3) return 'suit-wind'; if(i==4) return 'suit-dragon-red'; if(i==5) return 'suit-dragon-green';
+        if(i==6) return 'suit-dragon-white'; if(i>=7&&i<=15) return 'suit-wan'; if(i>=16&&i<=24) return 'suit-bamboo';
+        if(i>=25&&i<=33) return 'suit-dots'; if(i>=34) return 'suit-flower'; return '';
+    }
+
+    function renderLevels() {
+        const g = document.getElementById('levelsGrid'); g.innerHTML = '';
+        const s = document.getElementById('tileSetSelect').value;
+        document.getElementById('previewTiles').textContent = tileSets[s].slice(0,5).join(' ');
+        levels.forEach(l => {
+            const d = gs.prog[l.id] || {u: l.id===1, s:0};
+            const b = document.createElement('div');
+            b.className = `lvl-btn ${d.u?'':'locked'}`;
+            b.innerHTML = `<b>${l.id}. ${l.name}</b><br><span style="color:gold">${'★'.repeat(d.s)}</span>`;
+            if(d.u) b.onclick = () => startLevel(l.id);
+            g.appendChild(b);
+        });
+    }
+
+    function startLevel(id) {
+        gs.lvl = id;
+        document.getElementById('menuScreen').classList.remove('active');
+        document.getElementById('gameHud').style.display = 'flex';
+        document.getElementById('winScreen').classList.remove('active');
+        
+        const layout = layouts[levels.find(l=>l.id===id).layout]();
+        const set = document.getElementById('tileSetSelect').value;
+        let pool = [], syms = tileSets[set];
+        let pairs = Math.floor(layout.length/2);
+        for(let i=0; i<pairs; i++) { let s = syms[i%syms.length]; pool.push(s,s); }
+        pool.sort(()=>Math.random()-0.5);
+        
+        // Mobile sizing
+        const mob = window.innerWidth < 768;
+        const tw = mob ? 42 : 64, th = mob ? 58 : 86;
+        const sx = tw/2 + (mob?2:4), sy = th/2 + (mob?2:4);
+
+        // Centering Logic: Find min/max to center the layout initially in the .board
+        let minX=100, maxX=0, minY=100, maxY=0;
+        
+        const b = document.getElementById('board'); b.innerHTML = '';
+        gs.tiles = []; gs.hist = []; gs.score = 0; gs.sel = null;
+        document.getElementById('undoBtn').disabled = true;
+
+        layout.forEach((p,i) => {
+            if(i >= pool.length) return;
+            if(p.x < minX) minX = p.x; if(p.x > maxX) maxX = p.x;
+            if(p.y < minY) minY = p.y; if(p.y > maxY) maxY = p.y;
+
+            const t = document.createElement('div');
+            const col = set === 'mahjong' ? getCol(pool[i]) : '';
+            t.className = 'tile';
+            t.innerHTML = `<span class="${col}">${pool[i]}</span>`;
+            
+            // Absolute positioning relative to center of board
+            // We leave the CSS translate(-50%, -50%) on .board to handle the origin
+            // Here we just position tiles starting from top-left of that 1000x1000 area
+            // Actually, let's center them inside the 1000x1000 area.
+            
+            const offsetX = 500 - ((maxX-minX)*sx)/2; // Approximate centering
+            const offsetY = 500 - ((maxY-minY)*sy)/2;
+
+            const l = 500 + (p.x * sx) - ((14*sx)/2); // Center based on grid 14 width
+            const tp = 500 + (p.y * sy) - ((10*sy)/2); // Center based on grid 10 height
+            
+            const zLift = p.z * (mob ? 5 : 8);
+            t.style.left = l + 'px';
+            t.style.top = tp + 'px';
+            t.style.zIndex = p.z;
+            t.style.transform = `translate(-${zLift}px, -${zLift}px)`;
+            
+            // Touch event handling for tiles specifically
+            t.addEventListener('touchstart', (e) => {
+                // Stop propagation so we don't drag the board immediately
+                e.stopPropagation(); 
+                handleTile(i);
+            }, {passive: false});
+
+            t.onclick = (e) => { e.stopPropagation(); handleTile(i); }; // Desktop click
+
+            b.appendChild(t);
+            gs.tiles.push({id:i, el:t, x:p.x, y:p.y, z:p.z, s:pool[i], m:false});
+        });
+
+        View.center();
+        updateStatus();
+        startTimer();
+    }
+
+    function checkFree(t) {
+        if(document.getElementById('gameMode').value === 'simple') return true;
+        let top=false, l=false, r=false;
+        for(let o of gs.tiles) {
+            if(o.m || o.id===t.id) continue;
+            if(o.z === t.z+1 && Math.abs(o.x-t.x)<1.5 && Math.abs(o.y-t.y)<1.5) top=true;
+            if(o.z === t.z && Math.abs(o.y-t.y)<1.5) { if(o.x===t.x-2) l=true; if(o.x===t.x+2) r=true; }
+        }
+        return !top && (!l || !r);
+    }
+
+    function updateStatus() {
+        gs.tiles.forEach(t => {
+            if(t.m) return;
+            if(checkFree(t)) t.el.classList.remove('blocked'); else t.el.classList.add('blocked');
+        });
+    }
+
+    function handleTile(i) {
+        const t = gs.tiles[i];
+        if(t.m) return;
+        // Check dragging tolerance: if moved too much, don't click
+        // Simplified: logic is inside View, if dragging, we don't trigger click ideally.
+        // But here we use raw events.
+        
+        if(!checkFree(t)) { Aud.play('e'); t.el.classList.add('shake'); setTimeout(()=>t.el.classList.remove('shake'),400); return; }
+        
+        Aud.play('c');
+        if(!gs.sel) { gs.sel = t; t.el.classList.add('selected'); }
+        else if(gs.sel.id === t.id) { t.el.classList.remove('selected'); gs.sel = null; }
+        else {
+            if(gs.sel.s === t.s) {
+                Aud.play('m');
+                gs.sel.m = true; t.m = true;
+                gs.sel.el.classList.remove('selected'); gs.sel.el.classList.add('matched'); t.el.classList.add('matched');
+                gs.hist.push([gs.sel.id, t.id]); gs.score+=100; gs.sel = null;
+                document.getElementById('undoBtn').disabled = false;
+                document.getElementById('scoreDisplay').innerText = "Pts: "+gs.score;
+                updateStatus();
+                if(gs.tiles.every(x=>x.m)) win();
+            } else {
+                gs.sel.el.classList.remove('selected'); gs.sel = t; t.el.classList.add('selected');
+            }
+        }
+    }
+
+    function undoMove() {
+        if(!gs.hist.length) return;
+        const [i1, i2] = gs.hist.pop();
+        gs.tiles[i1].m = false; gs.tiles[i2].m = false;
+        gs.tiles[i1].el.classList.remove('matched'); gs.tiles[i2].el.classList.remove('matched');
+        gs.score -= 100; document.getElementById('undoBtn').disabled = gs.hist.length===0;
+        updateStatus();
+    }
+
+    function showHint() {
+        const av = gs.tiles.filter(t => !t.m && checkFree(t));
+        for(let i=0; i<av.length; i++) for(let j=i+1; j<av.length; j++) if(av[i].s === av[j].s) {
+            av[i].el.classList.add('selected'); av[j].el.classList.add('selected');
+            setTimeout(()=>{av[i].el.classList.remove('selected'); av[j].el.classList.remove('selected');}, 800);
+            return;
+        }
+    }
+
+    function win() {
+        clearInterval(gs.interval); Aud.play('w');
+        const tm = Math.floor((Date.now()-gs.start)/1000);
+        const l = levels.find(x=>x.id===gs.lvl);
+        const st = tm<l.target?3:(tm<l.target*1.5?2:1);
+        gs.prog[gs.lvl] = {u:true, s:Math.max(st, gs.prog[gs.lvl]?.s||0)};
+        if(gs.lvl<levels.length) gs.prog[gs.lvl+1] = gs.prog[gs.lvl+1]||{u:true, s:0};
+        localStorage.setItem('mj_mob_v1', JSON.stringify(gs.prog));
+        document.getElementById('winStars').innerText = '★'.repeat(st);
+        document.getElementById('winDetails').innerText = `Tempo: ${fmt(tm)} | Punti: ${gs.score}`;
+        document.getElementById('winScreen').classList.add('active');
+    }
+
+    function startTimer() {
+        gs.start = Date.now();
+        if(gs.interval) clearInterval(gs.interval);
+        gs.interval = setInterval(() => {
+            const d = Math.floor((Date.now()-gs.start)/1000);
+            document.getElementById('timerDisplay').innerText = fmt(d);
+        }, 1000);
+    }
+    function fmt(s) { return Math.floor(s/60).toString().padStart(2,'0')+':'+(s%60).toString().padStart(2,'0'); }
+    function nextLevel() { if(gs.lvl<levels.length) startLevel(gs.lvl+1); else backToMenu(); }
+    function backToMenu() { document.getElementById('gameHud').style.display='none'; document.getElementById('menuScreen').classList.add('active'); renderLevels(); }
+    function resetProgress() { localStorage.removeItem('mj_mob_v1'); gs.prog={}; renderLevels(); }
+    function updatePreview() { renderLevels(); }
+
+    renderLevels();
+</script>
+</body>
+</html>

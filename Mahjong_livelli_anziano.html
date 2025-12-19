@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mahjong Grandi Tessere - A Livelli</title>
+    <style>
+        /* --- STILE DI BASE --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e0ece4; /* Verde pastello molto chiaro */
+            text-align: center;
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            color: #2c5e50;
+            margin: 10px 0;
+            font-size: 2rem;
+        }
+
+        /* --- BARRA INFORMAZIONI --- */
+        .status-bar {
+            display: flex;
+            gap: 20px;
+            font-size: 1.2rem;
+            color: #333;
+            margin-bottom: 15px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .level-badge {
+            font-weight: bold;
+            color: #d35400;
+        }
+
+        /* --- PULSANTI --- */
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.1rem;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+            transition: transform 0.1s, background 0.2s;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.2);
+        }
+
+        .btn-hint {
+            background-color: #f1c40f;
+            color: #333;
+        }
+        .btn-hint:hover { background-color: #d4ac0d; }
+
+        .btn-reset {
+            background-color: #95a5a6;
+            color: white;
+        }
+        .btn-reset:hover { background-color: #7f8c8d; }
+
+        /* --- GRIGLIA DI GIOCO --- */
+        #game-board {
+            display: grid;
+            gap: 12px;
+            padding: 15px;
+            background-color: #27ae60; /* Verde panno da gioco */
+            border-radius: 15px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.3);
+            border: 8px solid #1e8449;
+            max-width: 95vw;
+        }
+
+        /* --- TESSERA MAHJONG --- */
+        .tile {
+            background: linear-gradient(to bottom right, #fff, #f4f4f4);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+            
+            /* Effetto 3D della tessera */
+            box-shadow: 
+                1px 1px 0 #bbb,
+                2px 2px 0 #bbb,
+                3px 3px 0 #bbb,
+                4px 4px 5px rgba(0,0,0,0.4);
+            
+            aspect-ratio: 3/4; /* Forma rettangolare tipica del Mahjong */
+            height: 90px; /* Altezza fissa base */
+            width: 68px;
+            transition: transform 0.2s;
+            user-select: none;
+        }
+
+        .tile span {
+            font-size: 3rem; /* Simbolo grande */
+            line-height: 1;
+        }
+
+        .tile:hover {
+            transform: translateY(-2px);
+            background: #fff;
+        }
+
+        /* Colori specifici per i semi (per renderli "colorati") */
+        .suit-bamboo { color: #27ae60; } /* Verde */
+        .suit-dot { color: #2980b9; }    /* Blu */
+        .suit-char { color: #c0392b; }   /* Rosso */
+        .suit-flower { color: #e67e22; } /* Arancione */
+        .suit-dragon { color: #8e44ad; } /* Viola */
+
+        /* Stato: Selezionato */
+        .tile.selected {
+            background-color: #fffacd;
+            border: 3px solid #f1c40f;
+            transform: translateY(2px);
+            box-shadow: inset 0 0 10px rgba(241, 196, 15, 0.5);
+        }
+
+        /* Stato: Suggerito (Hint) */
+        .tile.hint-anim {
+            animation: pulse 1.5s infinite;
+            border: 3px solid #e74c3c;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(231, 76, 60, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+        }
+
+        /* Stato: Accoppiato (trasparente/invisibile) */
+        .tile.matched {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.8);
+            transition: opacity 0.5s, transform 0.5s;
+        }
+
+        /* --- MODALE VITTORIA --- */
+        #modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 90%;
+            border: 5px solid #27ae60;
+        }
+
+        .modal-content h2 { color: #27ae60; font-size: 2.5rem; margin: 0 0 10px 0; }
+        .modal-btn {
+            background-color: #27ae60;
+            color: white;
+            margin-top: 20px;
+            font-size: 1.3rem;
+        }
+        .modal-btn:hover { background-color: #219150; }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .tile { height: 70px; width: 52px; }
+            .tile span { font-size: 2.2rem; }
+            h1 { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🀄 Mahjong Master</h1>
+    
+    <div class="status-bar">
+        <span>Livello: <span id="level-display" class="level-badge">1</span></span>
+        <span>Coppie rimaste: <span id="pairs-left">0</span></span>
+    </div>
+
+    <div class="controls">
+        <button class="btn-hint" onclick="giveHint()">💡 Aiutami (Suggerimento)</button>
+        <button class="btn-reset" onclick="restartLevel()">🔄 Ricomincia Livello</button>
+    </div>
+
+    <div id="game-board"></div>
+
+    <div id="modal">
+        <div class="modal-content">
+            <h2>Bravissimo!</h2>
+            <p>Hai completato questo livello.</p>
+            <button class="modal-btn" onclick="nextLevel()">Prossimo Livello ➡</button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURAZIONE ---
+        // Definiamo i livelli di difficoltà
+        const levels = [
+            { cols: 4, rows: 3 }, // Livello 1: 12 tessere (6 coppie) - Facilissimo
+            { cols: 4, rows: 4 }, // Livello 2: 16 tessere (8 coppie)
+            { cols: 5, rows: 4 }, // Livello 3: 20 tessere (10 coppie)
+            { cols: 6, rows: 4 }, // Livello 4: 24 tessere (12 coppie)
+            { cols: 6, rows: 5 }, // Livello 5: 30 tessere (15 coppie) - Sfida
+        ];
+
+        // Definiamo le tessere (Stile Tradizionale ma colorato)
+        // Usiamo oggetti per definire simbolo e classe colore
+        const tileSet = [
+            { icon: '🀄', class: 'suit-char' },   // Dragone Rosso
+            { icon: '🀅', class: 'suit-bamboo' }, // Dragone Verde
+            { icon: '🀆', class: 'suit-dot' },    // Dragone Bianco
+            { icon: '🀫', class: 'suit-flower' }, // Tessera generica
+            { icon: '🎋', class: 'suit-bamboo' }, // Bambù
+            { icon: '🌸', class: 'suit-flower' }, // Fiore 1
+            { icon: '🌻', class: 'suit-flower' }, // Fiore 2
+            { icon: '🔴', class: 'suit-dot' },    // Cerchio Rosso
+            { icon: '🔵', class: 'suit-dot' },    // Cerchio Blu
+            { icon: '🐦', class: 'suit-bamboo' }, // Uccello (Bambù 1)
+            { icon: '🌬️', class: 'suit-dragon' }, // Vento
+            { icon: '🍁', class: 'suit-flower' }, // Autunno
+            { icon: '❄️', class: 'suit-dot' },    // Inverno
+            { icon: '🐉', class: 'suit-char' },   // Drago Simbolo
+            { icon: '🐢', class: 'suit-bamboo' }, // Tartaruga
+            { icon: '🏮', class: 'suit-char' },   // Lanterna
+        ];
+
+        let currentLevelIndex = 0;
+        let gameGrid = [];
+        let firstSelection = null;
+        let secondSelection = null;
+        let lockBoard = false;
+        let pairsLeft = 0;
+
+        const boardElement = document.getElementById('game-board');
+        const levelDisplay = document.getElementById('level-display');
+        const pairsLeftDisplay = document.getElementById('pairs-left');
+        const modal = document.getElementById('modal');
+
+        // --- INIZIO GIOCO ---
+        function initGame() {
+            currentLevelIndex = 0;
+            loadLevel();
+        }
+
+        function loadLevel() {
+            modal.style.display = 'none';
+            boardElement.innerHTML = '';
+            gameGrid = [];
+            firstSelection = null;
+            secondSelection = null;
+            lockBoard = false;
+
+            const config = levels[currentLevelIndex];
+            levelDisplay.textContent = currentLevelIndex + 1;
+
+            // Calcola quante coppie servono
+            const totalTiles = config.cols * config.rows;
+            const totalPairs = totalTiles / 2;
+            pairsLeft = totalPairs;
+            updatePairsDisplay();
+
+            // Imposta la griglia CSS
+            boardElement.style.gridTemplateColumns = `repeat(${config.cols}, 1fr)`;
+
+            // Prepara il mazzo
+            let deck = [];
+            // Prendi i primi N simboli dal set in base a quante coppie servono
+            // Se le coppie superano il set, le ricicla (modulo)
+            for (let i = 0; i < totalPairs; i++) {
+                const tileData = tileSet[i % tileSet.length];
+                deck.push({ ...tileData, id: i }); // Prima copia
+                deck.push({ ...tileData, id: i }); // Seconda copia
+            }
+
+            // Mischia (Algoritmo Fisher-Yates)
+            deck.sort(() => 0.5 - Math.random());
+
+            // Crea HTML
+            deck.forEach((item, index) => {
+                const tile = document.createElement('div');
+                tile.classList.add('tile');
+                
+                const content = document.createElement('span');
+                content.textContent = item.icon;
+                content.classList.add(item.class);
+                
+                tile.appendChild(content);
+
+                // Dati interni
+                tile.dataset.id = item.id;
+                tile.dataset.index = index;
+                tile.dataset.matched = "false";
+
+                tile.addEventListener('click', handleTileClick);
+                boardElement.appendChild(tile);
+                gameGrid.push(tile);
+            });
+        }
+
+        function handleTileClick(e) {
+            if (lockBoard) return;
+            // Risaliamo al div .tile (nel caso si clicchi sullo span)
+            const clickedTile = e.target.closest('.tile');
+
+            if (!clickedTile || clickedTile === firstSelection || clickedTile.classList.contains('matched')) return;
+
+            // Rimuovi eventuali suggerimenti precedenti
+            clearHints();
+
+            clickedTile.classList.add('selected');
+
+            if (!firstSelection) {
+                firstSelection = clickedTile;
+            } else {
+                secondSelection = clickedTile;
+                checkForMatch();
+            }
+        }
+
+        function checkForMatch() {
+            const isMatch = firstSelection.dataset.id === secondSelection.dataset.id;
+
+            if (isMatch) {
+                disableTiles();
+            } else {
+                unflipTiles();
+            }
+        }
+
+        function disableTiles() {
+            lockBoard = true;
+            setTimeout(() => {
+                firstSelection.classList.remove('selected');
+                secondSelection.classList.remove('selected');
+                
+                firstSelection.classList.add('matched');
+                secondSelection.classList.add('matched');
+                
+                // Segna come accoppiati nel dataset per il suggeritore
+                firstSelection.dataset.matched = "true";
+                secondSelection.dataset.matched = "true";
+
+                pairsLeft--;
+                updatePairsDisplay();
+                resetBoard();
+
+                if (pairsLeft === 0) {
+                    setTimeout(() => {
+                        modal.style.display = 'flex';
+                    }, 500);
+                }
+            }, 400);
+        }
+
+        function unflipTiles() {
+            lockBoard = true;
+            // Feedback visivo di errore (vibrazione o rosso momentaneo - opzionale)
+            setTimeout(() => {
+                firstSelection.classList.remove('selected');
+                secondSelection.classList.remove('selected');
+                resetBoard();
+            }, 1000);
+        }
+
+        function resetBoard() {
+            [firstSelection, secondSelection] = [null, null];
+            lockBoard = false;
+        }
+
+        function updatePairsDisplay() {
+            pairsLeftDisplay.textContent = pairsLeft;
+        }
+
+        // --- SISTEMA SUGGERIMENTO ---
+        function giveHint() {
+            if (lockBoard) return;
+            clearHints();
+
+            // Trova tutte le tessere non ancora accoppiate
+            const availableTiles = gameGrid.filter(t => t.dataset.matched === "false");
+
+            // Cerca una coppia
+            let matchFound = null;
+            
+            // Doppio ciclo per trovare due tessere con lo stesso ID
+            for (let i = 0; i < availableTiles.length; i++) {
+                for (let j = i + 1; j < availableTiles.length; j++) {
+                    if (availableTiles[i].dataset.id === availableTiles[j].dataset.id) {
+                        matchFound = [availableTiles[i], availableTiles[j]];
+                        break;
+                    }
+                }
+                if (matchFound) break;
+            }
+
+            if (matchFound) {
+                matchFound[0].classList.add('hint-anim');
+                matchFound[1].classList.add('hint-anim');
+                
+                // Rimuovi l'animazione dopo 3 secondi
+                setTimeout(clearHints, 3000);
+            }
+        }
+
+        function clearHints() {
+            const hinted = document.querySelectorAll('.hint-anim');
+            hinted.forEach(el => el.classList.remove('hint-anim'));
+        }
+
+        // --- CONTROLLI LIVELLO ---
+        function nextLevel() {
+            if (currentLevelIndex < levels.length - 1) {
+                currentLevelIndex++;
+                loadLevel();
+            } else {
+                alert("Hai completato tutti i livelli! Ricominciamo dal primo.");
+                currentLevelIndex = 0;
+                loadLevel();
+            }
+        }
+
+        function restartLevel() {
+            loadLevel();
+        }
+
+        // Avvio
+        initGame();
+
+    </script>
+</body>
+</html>

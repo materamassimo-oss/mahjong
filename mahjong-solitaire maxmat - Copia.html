@@ -1,0 +1,2772 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mahjong Solitaire di Massimo Matera</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-x: auto;
+            overflow-y: auto;
+        }
+
+        h1 {
+            color: white;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .level-selection {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+            max-width: 800px;
+            width: 100%;
+        }
+
+        .level-selection h2 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 32px;
+        }
+
+        .game-options {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .option-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .option-row label {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            min-width: 120px;
+        }
+
+        .levels-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .level-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+            color: white;
+            position: relative;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .level-card.difficulty-facile {
+            background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%);
+        }
+
+        .level-card.difficulty-medio {
+            background: linear-gradient(135deg, #f39c12 0%, #f1c40f 100%);
+        }
+
+        .level-card.difficulty-difficile {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        }
+
+        .level-card.difficulty-esperto {
+            background: linear-gradient(135deg, #8e44ad 0%, #9b59b6 100%);
+        }
+
+        .level-card.difficulty-leggendario {
+            background: linear-gradient(135deg, #000000 0%, #434343 100%);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+            border: 2px solid gold;
+        }
+
+        .level-card:hover:not(.locked) {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 12px rgba(0,0,0,0.3);
+        }
+
+        .level-card.locked {
+            background: #ccc;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .level-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 24px;
+        }
+
+        .level-card .level-number {
+            font-size: 48px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .level-card .stars {
+            font-size: 28px;
+            margin: 10px 0;
+        }
+
+        .level-card .difficulty {
+            font-size: 14px;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stars-earned {
+            font-size: 64px;
+            margin: 20px 0;
+            animation: starPop 0.5s ease-out;
+        }
+
+        @keyframes starPop {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes tilePreviewChange {
+            0% { opacity: 0; transform: translateY(-10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes soundPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shuffleFlip {
+            0% { 
+                opacity: 1; 
+                transform: translateZ(0) rotateY(0deg); 
+            }
+            50% { 
+                opacity: 0.3; 
+                transform: translateZ(20px) rotateY(90deg); 
+            }
+            100% { 
+                opacity: 1; 
+                transform: translateZ(0) rotateY(0deg); 
+            }
+        }
+
+        .tile.shuffling {
+            animation: shuffleFlip 0.6s ease-in-out;
+        }
+
+        #tilePreview {
+            animation: tilePreviewChange 0.3s ease-out;
+        }
+
+        .game-screen {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stats-screen {
+            padding: 40px;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .stats-screen h2 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 32px;
+        }
+
+        .stats-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            color: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .level-stats-container {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .level-stat-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .level-stat-row:hover {
+            background: #e9ecef;
+        }
+
+        .level-stat-name {
+            font-weight: bold;
+            color: #333;
+            flex: 1;
+        }
+
+        .level-stat-info {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .level-stat-stars {
+            font-size: 16px;
+        }
+
+        .level-stat-time {
+            color: #666;
+            font-size: 14px;
+            min-width: 60px;
+        }
+
+        .level-stat-plays {
+            color: #999;
+            font-size: 12px;
+        }
+
+        #hintBtn:disabled,
+        #undoBtn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #pauseBtn.paused {
+            background: #e74c3c;
+        }
+
+        .pause-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+        }
+
+        .pause-overlay.show {
+            display: flex;
+        }
+
+        .pause-content {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+
+        .pause-content h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .controls {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #5568d3;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        #soundBtn {
+            background: #27ae60;
+            transition: all 0.3s;
+        }
+
+        #soundBtn:hover {
+            background: #229954;
+        }
+
+        select {
+            padding: 8px 12px;
+            border-radius: 5px;
+            border: 2px solid #667eea;
+            font-size: 16px;
+            cursor: pointer;
+            background: white;
+            color: #333;
+            transition: all 0.3s;
+        }
+
+        select:hover {
+            border-color: #5568d3;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #5568d3;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        optgroup[label*="Premium"] {
+            background: linear-gradient(135deg, #fff9e6 0%, #ffe6cc 100%);
+            font-weight: bold;
+        }
+
+        optgroup[label*="Premium"] option {
+            background: white;
+            padding-left: 10px;
+        }
+
+        .info {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        #timer {
+            color: #667eea;
+            font-size: 20px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .game-container {
+            position: relative;
+            background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.05) 100%);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 
+                0 20px 60px rgba(0,0,0,0.3),
+                inset 0 0 50px rgba(0,0,0,0.05);
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .board {
+            position: relative;
+            width: 1000px;
+            height: 600px;
+            perspective: 1200px;
+        }
+
+        .tile {
+            position: absolute;
+            width: 65px;
+            height: 85px;
+            background: linear-gradient(145deg, #ffffff 0%, #f8f8f8 50%, #f0f0f0 100%);
+            border: 1px solid #bbb;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 52px;
+            cursor: pointer;
+            transition: all 0.2s ease-out;
+            box-shadow: 
+                0 1px 0 #e0e0e0,
+                0 2px 0 #d0d0d0,
+                0 3px 0 #c0c0c0,
+                0 4px 0 #b0b0b0,
+                0 5px 0 #a0a0a0,
+                0 6px 1px rgba(0,0,0,0.1),
+                0 0 5px rgba(0,0,0,0.1),
+                0 8px 15px rgba(0,0,0,0.3),
+                0 12px 20px rgba(0,0,0,0.15);
+            user-select: none;
+            font-weight: bold;
+            transform-style: preserve-3d;
+            transform: translateZ(0) rotateX(0deg);
+        }
+
+        .tile::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, 
+                rgba(255,255,255,0.8) 0%, 
+                rgba(255,255,255,0.4) 40%,
+                rgba(255,255,255,0) 60%,
+                rgba(0,0,0,0.05) 100%);
+            border-radius: 10px;
+            pointer-events: none;
+        }
+
+        .tile::after {
+            content: '';
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            right: 4px;
+            bottom: 4px;
+            border: 2px solid rgba(255,255,255,0.6);
+            border-radius: 8px;
+            pointer-events: none;
+            box-shadow: 
+                inset 0 1px 2px rgba(255,255,255,0.9),
+                inset 0 -1px 2px rgba(0,0,0,0.05);
+        }
+
+        /* Colori per i diversi tipi di tessere */
+        .tile.dragon-red { 
+            color: #e74c3c; 
+            text-shadow: 
+                3px 3px 6px rgba(231, 76, 60, 0.4),
+                0 0 10px rgba(231, 76, 60, 0.2);
+        }
+        .tile.dragon-green { 
+            color: #27ae60; 
+            text-shadow: 
+                3px 3px 6px rgba(39, 174, 96, 0.4),
+                0 0 10px rgba(39, 174, 96, 0.2);
+        }
+        .tile.dragon-white { 
+            color: #34495e; 
+            text-shadow: 
+                3px 3px 6px rgba(52, 73, 94, 0.3),
+                0 0 10px rgba(52, 73, 94, 0.15);
+        }
+        .tile.wind { 
+            color: #3498db; 
+            text-shadow: 
+                3px 3px 6px rgba(52, 152, 219, 0.4),
+                0 0 10px rgba(52, 152, 219, 0.2);
+        }
+        .tile.character { 
+            color: #c0392b; 
+            text-shadow: 
+                3px 3px 6px rgba(192, 57, 43, 0.4),
+                0 0 10px rgba(192, 57, 43, 0.2);
+        }
+        .tile.bamboo { 
+            color: #16a085; 
+            text-shadow: 
+                3px 3px 6px rgba(22, 160, 133, 0.4),
+                0 0 10px rgba(22, 160, 133, 0.2);
+        }
+        .tile.dot { 
+            color: #e67e22; 
+            text-shadow: 
+                3px 3px 6px rgba(230, 126, 34, 0.4),
+                0 0 10px rgba(230, 126, 34, 0.2);
+        }
+
+        .tile:hover {
+            transform: translateZ(10px) translateY(-8px) rotateX(5deg);
+            box-shadow: 
+                0 2px 0 #e0e0e0,
+                0 4px 0 #d0d0d0,
+                0 6px 0 #c0c0c0,
+                0 8px 0 #b0b0b0,
+                0 10px 0 #a0a0a0,
+                0 12px 2px rgba(0,0,0,0.1),
+                0 0 8px rgba(0,0,0,0.15),
+                0 16px 25px rgba(0,0,0,0.35),
+                0 20px 30px rgba(0,0,0,0.2);
+            filter: brightness(1.05);
+        }
+
+        .tile:active {
+            transform: translateZ(5px) translateY(-5px) rotateX(3deg);
+            transition: all 0.1s;
+        }
+
+        .tile.selected {
+            background: linear-gradient(145deg, #fff9e6 0%, #ffec99 50%, #ffd700 100%);
+            border-color: #ff6b6b;
+            transform: translateZ(15px) translateY(-12px) rotateX(8deg) scale(1.05);
+            box-shadow: 
+                0 2px 0 #f4d03f,
+                0 4px 0 #f39c12,
+                0 6px 0 #e67e22,
+                0 8px 0 #d35400,
+                0 10px 2px rgba(0,0,0,0.15),
+                0 0 20px rgba(255,215,0,0.6),
+                0 0 30px rgba(255,215,0,0.4),
+                0 16px 30px rgba(0,0,0,0.4),
+                0 20px 35px rgba(0,0,0,0.25);
+            animation: pulse 0.5s ease-in-out;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translateZ(15px) translateY(-12px) rotateX(8deg) scale(1.05); }
+            50% { transform: translateZ(18px) translateY(-14px) rotateX(10deg) scale(1.08); }
+        }
+
+        .tile.matched {
+            animation: fadeOut 0.5s forwards;
+        }
+
+        .tile.blocked {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(0.3);
+        }
+
+        .tile.hint {
+            animation: pulse 1s infinite;
+            border-color: #00ff00;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.6);
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 20px rgba(0, 255, 0, 0.6);
+            }
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 0 30px rgba(0, 255, 0, 0.8);
+            }
+        }
+
+        @keyframes fadeOut {
+            to {
+                opacity: 0;
+                transform: scale(0.5);
+            }
+        }
+
+        .win-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            text-align: center;
+            display: none;
+        }
+
+        .win-message.show {
+            display: block;
+            animation: popup 0.3s;
+        }
+
+        @keyframes popup {
+            from {
+                transform: translate(-50%, -50%) scale(0.8);
+                opacity: 0;
+            }
+            to {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .win-message h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 32px;
+        }
+
+        .win-message .prizes {
+            font-size: 48px;
+            margin-bottom: 20px;
+            animation: bounce 1s infinite;
+        }
+
+        .win-message .time-display {
+            font-size: 24px;
+            color: #333;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f0f0f0;
+            border-radius: 10px;
+        }
+
+        .win-message .time-display strong {
+            color: #667eea;
+            font-size: 28px;
+        }
+
+        @keyframes bounce {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-10px);
+            }
+        }
+
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background: #f0f;
+            position: fixed;
+            animation: confetti-fall 3s linear forwards;
+            z-index: 1000;
+        }
+
+        @keyframes confetti-fall {
+            to {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .win-message button {
+            margin-top: 20px;
+        }
+
+        /* Media queries per dispositivi mobili */
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+
+            h1 {
+                font-size: 24px;
+                margin-bottom: 10px;
+            }
+
+            .level-selection {
+                padding: 15px;
+            }
+
+            .level-selection h2 {
+                font-size: 24px;
+            }
+
+            .levels-grid {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+
+            .game-options {
+                padding: 15px;
+            }
+
+            .option-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .option-row label {
+                text-align: center;
+                min-width: auto;
+            }
+
+            .option-row select {
+                width: 100%;
+            }
+
+            #tilePreview {
+                font-size: 28px;
+                letter-spacing: 5px;
+            }
+
+            .controls {
+                flex-direction: column;
+                gap: 10px;
+                padding: 10px;
+                width: 100%;
+                max-width: 400px;
+            }
+
+            .controls button {
+                width: 100%;
+                padding: 12px;
+            }
+
+            .controls select {
+                display: none;
+            }
+
+            .info {
+                width: 100%;
+                text-align: center;
+            }
+
+            select {
+                width: 100%;
+            }
+
+            .game-container {
+                padding: 20px;
+                overflow-x: auto;
+                overflow-y: auto;
+                max-width: 100vw;
+            }
+
+            .board {
+                width: 700px;
+                height: 500px;
+                min-width: 700px;
+            }
+
+            .tile {
+                width: 50px;
+                height: 65px;
+                font-size: 42px;
+                border-width: 1px;
+                box-shadow: 
+                    0 1px 0 #e0e0e0,
+                    0 2px 0 #d0d0d0,
+                    0 3px 0 #c0c0c0,
+                    0 4px 0 #b0b0b0,
+                    0 5px 5px rgba(0,0,0,0.2),
+                    0 8px 12px rgba(0,0,0,0.15);
+            }
+
+            .tile:hover {
+                transform: translateZ(8px) translateY(-5px) rotateX(3deg);
+            }
+
+            .stats-screen {
+                padding: 20px;
+            }
+
+            .stats-summary {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .stat-value {
+                font-size: 24px;
+            }
+
+            .level-stat-row {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .level-stat-info {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .controls {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+
+            .controls button {
+                flex: 1 1 calc(50% - 5px);
+                min-width: 140px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .board {
+                width: 560px;
+                height: 400px;
+                min-width: 560px;
+            }
+
+            .tile {
+                width: 40px;
+                height: 52px;
+                font-size: 34px;
+                box-shadow: 
+                    0 1px 0 #e0e0e0,
+                    0 2px 0 #d0d0d0,
+                    0 3px 0 #c0c0c0,
+                    0 4px 5px rgba(0,0,0,0.2),
+                    0 6px 10px rgba(0,0,0,0.15);
+            }
+
+            .tile:hover {
+                transform: translateZ(5px) translateY(-3px) rotateX(2deg);
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>🀄 Mahjong Solitaire di Massimo Matera</h1>
+    
+    <div class="level-selection" id="levelSelection">
+        <h2>Seleziona il Livello</h2>
+        
+        <div class="game-options">
+            <div class="option-row">
+                <label>Modalità:</label>
+                <select id="gameMode">
+                    <option value="simple">🟢 Semplice (Qualsiasi tessera)</option>
+                    <option value="classic">🔵 Classico (Solo tessere libere)</option>
+                </select>
+            </div>
+            
+            <div class="option-row">
+                <label>Tipo Tessere:</label>
+                <select id="tileSet" onchange="updateTilePreview()">
+                    <optgroup label="🎯 Set Standard">
+                        <option value="mahjong">🀄 Mahjong Classico</option>
+                        <option value="numbers">🔢 Numeri</option>
+                        <option value="fruits">🍎 Frutta</option>
+                        <option value="animals">🐶 Animali</option>
+                        <option value="hearts">❤️ Cuori e Simboli</option>
+                        <option value="flags">🏳️ Bandiere</option>
+                    </optgroup>
+                    <optgroup label="⭐ Set Premium">
+                        <option value="zodiac">♈ Zodiaco</option>
+                        <option value="emoji">😀 Emoji Facce</option>
+                        <option value="shapes">🔷 Forme Geometriche</option>
+                        <option value="music">🎵 Musica</option>
+                        <option value="weather">☀️ Meteo</option>
+                        <option value="food">🍕 Cibo</option>
+                        <option value="sport">⚽ Sport</option>
+                        <option value="nature">🌸 Natura</option>
+                    </optgroup>
+                </select>
+            </div>
+            
+            <div style="text-align: center; padding: 10px; background: white; border-radius: 8px; border: 2px solid #e0e0e0;">
+                <div style="font-size: 12px; color: #666; margin-bottom: 5px;">Anteprima:</div>
+                <div id="tilePreview" style="font-size: 32px; letter-spacing: 8px;">
+                    🀄 🀅 🀆 🀇 🀈
+                </div>
+            </div>
+        </div>
+        
+        <div style="text-align: center; margin-bottom: 30px; padding: 15px; background: #e3f2fd; border-radius: 10px; max-width: 600px; margin-left: auto; margin-right: auto; border: 2px solid #90caf9;">
+            <p style="margin: 0; color: #1976d2; font-size: 14px; line-height: 1.6;">
+                <strong>🟢 Semplice:</strong> Puoi abbinare qualsiasi tessera visibile!<br>
+                <strong>🔵 Classico:</strong> Puoi abbinare solo tessere libere (senza tessere sopra e con almeno un lato libero)<br>
+                <strong>🔊 Suoni:</strong> Attivi di default! Usa il pulsante nel gioco per attivarli/disattivarli
+            </p>
+        </div>
+
+        <div class="levels-grid" id="levelsGrid"></div>
+        <div style="margin-top: 20px; text-align: center;">
+            <button onclick="resetProgress()">🔄 Azzera Progressi</button>
+        </div>
+    </div>
+
+    <!-- Schermata Statistiche -->
+    <div class="stats-screen" id="statsScreen" style="display: none;">
+        <h2>📊 Statistiche di Gioco</h2>
+        
+        <div class="stats-summary">
+            <div class="stat-box">
+                <div class="stat-value" id="totalGamesPlayed">0</div>
+                <div class="stat-label">Partite Giocate</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" id="totalWinsValue">0</div>
+                <div class="stat-label">Vittorie</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" id="winRateValue">0%</div>
+                <div class="stat-label">Tasso Vittoria</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" id="totalStarsValue">0</div>
+                <div class="stat-label">Stelle Totali</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" id="totalTimeValue">0:00</div>
+                <div class="stat-label">Tempo Totale</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" id="avgTimeValue">0:00</div>
+                <div class="stat-label">Tempo Medio</div>
+            </div>
+        </div>
+
+        <h3 style="text-align: center; margin: 30px 0 20px 0; color: #667eea;">🏆 Progressi per Livello</h3>
+        <div class="level-stats-container" id="levelStatsContainer"></div>
+
+        <div style="margin-top: 30px; text-align: center;">
+            <button onclick="closeStats()">⬅️ Torna Indietro</button>
+            <button onclick="testStats()" style="background: #3498db;">🧪 Test Statistiche</button>
+            <button onclick="resetAllStats()" style="background: #e74c3c;">🗑️ Azzera Statistiche</button>
+        </div>
+    </div>
+
+    <div class="game-screen" id="gameScreen" style="display: none;">
+    <div class="controls">
+        <button onclick="backToLevels()">⬅️ Livelli</button>
+        <button onclick="newGame()">Nuova Partita</button>
+        <button id="hintBtn" onclick="useHint()">💡 Suggerimento (∞)</button>
+        <button id="undoBtn" onclick="useUndo()">↩️ Annulla (<span id="undoCount">3</span>)</button>
+        <button id="pauseBtn" onclick="togglePause()">⏸️ Pausa</button>
+        <button id="shuffleBtn" onclick="shuffleTiles()" disabled>🔄 Rimescola (+30s)</button>
+        <button id="soundBtn" onclick="toggleSound()">🔊 Suoni</button>
+        <button onclick="showStats()">📊 Statistiche</button>
+        <select id="layoutSelect" style="display: none;">
+            <option value="classico">Classico</option>
+            <option value="piramide">Piramide</option>
+            <option value="facile">Facile</option>
+            <option value="torre">Torre</option>
+            <option value="croce">Croce</option>
+        </select>
+        <div class="info" id="currentLevelInfo" style="color: #667eea; font-size: 20px;">
+        </div>
+        <div class="info">
+            ⏱️ Tempo: <span id="timer">0:00</span>
+        </div>
+        <div class="info">
+            Tessere Rimaste: <span id="tilesLeft">0</span>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <div class="board" id="board"></div>
+    </div>
+
+    </div> <!-- Chiusura game-screen -->
+
+    <div class="win-message" id="winMessage">
+        <div class="prizes">🏆 🎉 ⭐ 🎊 ✨</div>
+        <h2>🎉 Brava Bubetta! 🎉</h2>
+        <p>Hai completato il solitario!</p>
+        <div class="stars-earned" id="starsEarned"></div>
+        <div class="time-display">
+            Tempo impiegato: <strong id="finalTime">0:00</strong>
+        </div>
+        <div class="shuffle-info" id="shuffleInfo" style="font-size: 18px; color: #666; margin-top: 10px;"></div>
+        <button onclick="nextLevel()">➡️ Prossimo Livello</button>
+        <button onclick="backToLevels()">📋 Torna ai Livelli</button>
+    </div>
+
+    <script>
+        // Set di simboli disponibili (18+ simboli per ogni set)
+        const symbolSets = {
+            mahjong: ['🀀', '🀁', '🀂', '🀃', '🀄', '🀅', '🀆', '🀇', '🀈', '🀉', '🀊', '🀋', '🀌', '🀍', '🀎', '🀏', '🀐', '🀑', '🀒', '🀓', '🀔', '🀕'],
+            numbers: ['0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟', '🔢', '➕', '➖', '✖️', '➗', '🟰', '#️⃣', '💯', '🔣', '©️', '®️'],
+            fruits: ['🍎', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍒', '🍑', '🥝', '🍍', '🥭', '🍐', '🍏', '🥥', '🍈', '🫒', '🥑', '🍅', '🌶️', '🫑'],
+            animals: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', '🐧', '🐦', '🦆', '🦅', '🦉', '🦇'],
+            hearts: ['❤️', '💛', '💚', '💙', '💜', '🧡', '🖤', '🤍', '🤎', '💕', '💖', '💗', '💓', '💞', '💝', '💟', '❣️', '💔', '❤️‍🔥', '❤️‍🩹', '💌', '💘'],
+            flags: ['🇮🇹', '🇬🇧', '🇫🇷', '🇩🇪', '🇪🇸', '🇺🇸', '🇯🇵', '🇨🇳', '🇰🇷', '🇧🇷', '🇨🇦', '🇦🇺', '🇮🇳', '🇲🇽', '🇷🇺', '🇿🇦', '🇳🇱', '🇸🇪', '🇨🇭', '🇵🇹', '🇬🇷', '🇦🇷'],
+            // TESSERE PREMIUM
+            zodiac: ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓', '⛎', '🔯', '✡️', '☪️', '☮️', '☯️', '✝️', '☦️', '🕉️', '☸️'],
+            emoji: ['😀', '😂', '😍', '🥰', '😎', '🤩', '😜', '🤗', '🤔', '😴', '🥳', '😇', '🤠', '🥸', '🤡', '👻', '👽', '🤖', '💩', '😺', '🐵', '🦄'],
+            shapes: ['⬛', '⬜', '🟥', '🟧', '🟨', '🟩', '🟦', '🟪', '🟫', '⭐', '🔶', '🔷', '🔸', '🔹', '🔺', '🔻', '💠', '🔘', '🔲', '🔳', '⚫', '⚪'],
+            music: ['🎵', '🎶', '🎼', '🎹', '🎸', '🎺', '🎷', '🥁', '🎻', '🪕', '🪗', '🎤', '🎧', '📻', '🔊', '🔉', '🔇', '📢', '🎙️', '🎚️', '🎛️', '📯'],
+            weather: ['☀️', '🌤️', '⛅', '🌥️', '☁️', '🌦️', '🌧️', '⛈️', '🌩️', '🌨️', '❄️', '💨', '💧', '💦', '🌊', '🌫️', '🌪️', '🌈', '⚡', '🔥', '💥', '✨'],
+            food: ['🍕', '🍔', '🍟', '🌭', '🍿', '🥓', '🥚', '🧀', '🥐', '🥖', '🥨', '🥯', '🧇', '🥞', '🍖', '🍗', '🥩', '🍤', '🍱', '🍛', '🍜', '🍝'],
+            sport: ['⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🥏', '🎱', '🏓', '🏸', '🏒', '🏑', '🥍', '🏏', '🥊', '🥋', '⛳', '🏹', '🎣', '🥌'],
+            nature: ['🌸', '🌺', '🌻', '🌷', '🌹', '🏵️', '🌼', '💐', '🌾', '🌿', '☘️', '🍀', '🍁', '🍂', '🍃', '🪴', '🌵', '🌴', '🌳', '🌲', '🪵', '🌱']
+        };
+        
+        let currentTileSet = 'mahjong';
+        
+        // ========================================
+        // SISTEMA AUDIO - Web Audio API
+        // ========================================
+        // Genera suoni sintetizzati per il gioco.
+        // I suoni vengono creati dinamicamente usando oscillatori.
+        // Benefici: nessun file esterno, latenza minima, personalizzabile
+        // ========================================
+        
+        class SoundManager {
+            constructor() {
+                this.audioContext = null;
+                this.enabled = true;
+                this.masterVolume = 0.3;
+            }
+
+            init() {
+                if (!this.audioContext) {
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playTileClick() {
+                if (!this.enabled) return;
+                this.init();
+                
+                const oscillator = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(this.audioContext.destination);
+                
+                oscillator.frequency.value = 800;
+                gainNode.gain.value = this.masterVolume * 0.15;
+                
+                oscillator.start();
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.1);
+                oscillator.stop(this.audioContext.currentTime + 0.1);
+            }
+
+            playMatch() {
+                if (!this.enabled) return;
+                this.init();
+                
+                const frequencies = [523.25, 659.25, 783.99]; // Do, Mi, Sol
+                const startTime = this.audioContext.currentTime;
+                
+                frequencies.forEach((freq, i) => {
+                    const oscillator = this.audioContext.createOscillator();
+                    const gainNode = this.audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(this.audioContext.destination);
+                    
+                    oscillator.frequency.value = freq;
+                    gainNode.gain.value = this.masterVolume * 0.2;
+                    
+                    const time = startTime + (i * 0.08);
+                    oscillator.start(time);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, time + 0.3);
+                    oscillator.stop(time + 0.3);
+                });
+            }
+
+            playWrong() {
+                if (!this.enabled) return;
+                this.init();
+                
+                const oscillator = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(this.audioContext.destination);
+                
+                oscillator.type = 'triangle';
+                oscillator.frequency.value = 200;
+                gainNode.gain.value = this.masterVolume * 0.2;
+                
+                oscillator.start();
+                oscillator.frequency.exponentialRampToValueAtTime(100, this.audioContext.currentTime + 0.2);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.2);
+                oscillator.stop(this.audioContext.currentTime + 0.2);
+            }
+
+            playVictory() {
+                if (!this.enabled) return;
+                this.init();
+                
+                const melody = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50]; // Do, Re, Mi, Sol, La, Do alto
+                const startTime = this.audioContext.currentTime;
+                
+                melody.forEach((freq, i) => {
+                    const oscillator = this.audioContext.createOscillator();
+                    const gainNode = this.audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(this.audioContext.destination);
+                    
+                    oscillator.frequency.value = freq;
+                    gainNode.gain.value = this.masterVolume * 0.25;
+                    
+                    const time = startTime + (i * 0.15);
+                    oscillator.start(time);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, time + 0.4);
+                    oscillator.stop(time + 0.4);
+                });
+            }
+
+            playShuffle() {
+                if (!this.enabled) return;
+                this.init();
+                
+                for (let i = 0; i < 10; i++) {
+                    const oscillator = this.audioContext.createOscillator();
+                    const gainNode = this.audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(this.audioContext.destination);
+                    
+                    oscillator.frequency.value = 300 + Math.random() * 500;
+                    gainNode.gain.value = this.masterVolume * 0.1;
+                    
+                    const time = this.audioContext.currentTime + (i * 0.03);
+                    oscillator.start(time);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, time + 0.1);
+                    oscillator.stop(time + 0.1);
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            }
+        }
+
+        const soundManager = new SoundManager();
+
+        // Funzione per ottenere i simboli del set corrente
+        function getSymbols() {
+            return symbolSets[currentTileSet];
+        }
+        
+        // Mappa simboli a classi colore - aggiornata dinamicamente
+        function getTileClass(symbol) {
+            const symbols = getSymbols();
+            const index = symbols.indexOf(symbol);
+            
+            // Colori basati sulla posizione
+            if (currentTileSet === 'mahjong') {
+                if (index >= 0 && index <= 3) return 'wind';
+                if (index >= 4 && index <= 6) return index === 4 ? 'dragon-red' : (index === 5 ? 'dragon-green' : 'dragon-white');
+                if (index >= 7 && index <= 10) return 'character';
+                if (index >= 11 && index <= 14) return 'bamboo';
+                if (index >= 15 && index <= 17) return 'dot';
+            }
+            
+            // Per altri set, distribuisci i colori uniformemente
+            const colorClasses = ['dragon-red', 'dragon-green', 'wind', 'character', 'bamboo', 'dot', 'dragon-white'];
+            return colorClasses[index % colorClasses.length];
+        }
+
+        let tiles = [];
+        let selectedTile = null;
+        let matchedCount = 0;
+        let startTime = null;
+        let timerInterval = null;
+        let elapsedSeconds = 0;
+        let shuffleCount = 0;
+        let currentLevel = 1;
+        let gameMode = 'simple'; // 'simple' o 'classic'
+        
+        // Power-ups per livello
+        // hintsLeft = illimitati (rimosso)
+        let undoLeft = 3;
+        let pauseUsed = false;
+        let gameHistory = []; // Storico mosse per undo
+        let isPaused = false;
+        
+        // Statistiche globali
+        let globalStats = {
+            totalGames: 0,
+            totalWins: 0,
+            totalTime: 0,
+            totalStars: 0,
+            gamesPerLevel: {}
+        };
+
+        // Definizione dei livelli con difficoltà crescente (20 livelli!)
+        const levels = [
+            // LIVELLI FACILI (1-4)
+            { 
+                id: 1, 
+                name: 'Principiante', 
+                layout: 'facile', 
+                difficulty: 'Facile',
+                targetTime: 180,
+                goodTime: 240
+            },
+            { 
+                id: 2, 
+                name: 'Croce Base', 
+                layout: 'croce', 
+                difficulty: 'Facile',
+                targetTime: 240,
+                goodTime: 320
+            },
+            { 
+                id: 3, 
+                name: 'Classico', 
+                layout: 'classico', 
+                difficulty: 'Facile',
+                targetTime: 300,
+                goodTime: 420
+            },
+            { 
+                id: 4, 
+                name: 'Torre Semplice', 
+                layout: 'torre', 
+                difficulty: 'Facile',
+                targetTime: 300,
+                goodTime: 400
+            },
+            // LIVELLI MEDI (5-10)
+            { 
+                id: 5, 
+                name: 'Piramide', 
+                layout: 'piramide', 
+                difficulty: 'Medio',
+                targetTime: 400,
+                goodTime: 540
+            },
+            { 
+                id: 6, 
+                name: 'Doppia Torre', 
+                layout: 'doppia_torre', 
+                difficulty: 'Medio',
+                targetTime: 480,
+                goodTime: 600
+            },
+            { 
+                id: 7, 
+                name: 'Fortezza', 
+                layout: 'fortezza', 
+                difficulty: 'Medio',
+                targetTime: 540,
+                goodTime: 720
+            },
+            { 
+                id: 8, 
+                name: 'Castello', 
+                layout: 'castello', 
+                difficulty: 'Medio',
+                targetTime: 600,
+                goodTime: 780
+            },
+            { 
+                id: 9, 
+                name: 'Stella', 
+                layout: 'stella', 
+                difficulty: 'Medio',
+                targetTime: 540,
+                goodTime: 700
+            },
+            { 
+                id: 10, 
+                name: 'Diamante', 
+                layout: 'diamante', 
+                difficulty: 'Medio',
+                targetTime: 600,
+                goodTime: 750
+            },
+            // LIVELLI DIFFICILI (11-15)
+            { 
+                id: 11, 
+                name: 'Mega Piramide', 
+                layout: 'mega_piramide', 
+                difficulty: 'Difficile',
+                targetTime: 660,
+                goodTime: 840
+            },
+            { 
+                id: 12, 
+                name: 'Labirinto', 
+                layout: 'labirinto', 
+                difficulty: 'Difficile',
+                targetTime: 720,
+                goodTime: 900
+            },
+            { 
+                id: 13, 
+                name: 'Castello Grande', 
+                layout: 'castello_grande', 
+                difficulty: 'Difficile',
+                targetTime: 780,
+                goodTime: 960
+            },
+            { 
+                id: 14, 
+                name: 'Tre Torri', 
+                layout: 'tre_torri', 
+                difficulty: 'Difficile',
+                targetTime: 720,
+                goodTime: 900
+            },
+            { 
+                id: 15, 
+                name: 'Montagna', 
+                layout: 'montagna', 
+                difficulty: 'Difficile',
+                targetTime: 800,
+                goodTime: 1000
+            },
+            // LIVELLI ESPERTI (16-20)
+            { 
+                id: 16, 
+                name: 'Tempio', 
+                layout: 'tempio', 
+                difficulty: 'Esperto',
+                targetTime: 900,
+                goodTime: 1100
+            },
+            { 
+                id: 17, 
+                name: 'Fortezza Massima', 
+                layout: 'fortezza_massima', 
+                difficulty: 'Esperto',
+                targetTime: 960,
+                goodTime: 1200
+            },
+            { 
+                id: 18, 
+                name: 'Città', 
+                layout: 'citta', 
+                difficulty: 'Esperto',
+                targetTime: 1020,
+                goodTime: 1280
+            },
+            { 
+                id: 19, 
+                name: 'Mega Castello', 
+                layout: 'mega_castello', 
+                difficulty: 'Esperto',
+                targetTime: 1080,
+                goodTime: 1350
+            },
+            { 
+                id: 20, 
+                name: 'Sfida Suprema', 
+                layout: 'sfida_suprema', 
+                difficulty: 'Leggendario',
+                targetTime: 1200,
+                goodTime: 1500
+            }
+        ];
+
+        // Carica progressi dal localStorage
+        function loadProgress() {
+            const saved = localStorage.getItem('mahjongProgress');
+            if (saved) {
+                return JSON.parse(saved);
+            }
+            // Progressi di default: solo il primo livello sbloccato
+            const defaultProgress = {};
+            levels.forEach(level => {
+                defaultProgress[level.id] = {
+                    unlocked: level.id === 1,
+                    stars: 0,
+                    bestTime: null
+                };
+            });
+            return defaultProgress;
+        }
+
+        // Salva progressi nel localStorage
+        function saveProgress(progress) {
+            localStorage.setItem('mahjongProgress', JSON.stringify(progress));
+        }
+
+        // ========================================
+        // STATISTICHE
+        // ========================================
+        
+        // Carica statistiche globali
+        function loadStats() {
+            const saved = localStorage.getItem('mahjongStats');
+            if (saved) {
+                try {
+                    globalStats = JSON.parse(saved);
+                    console.log('✅ Statistiche caricate:', globalStats);
+                } catch (e) {
+                    console.error('❌ Errore caricamento statistiche:', e);
+                    // Resetta se corrotto
+                    globalStats = {
+                        totalGames: 0,
+                        totalWins: 0,
+                        totalTime: 0,
+                        totalStars: 0,
+                        gamesPerLevel: {}
+                    };
+                }
+            } else {
+                console.log('ℹ️ Nessuna statistica salvata, uso valori di default');
+            }
+        }
+
+        // Salva statistiche
+        function saveStats() {
+            localStorage.setItem('mahjongStats', JSON.stringify(globalStats));
+            console.log('💾 Statistiche salvate:', globalStats);
+        }
+
+        // Aggiorna statistiche dopo una partita
+        function updateStats(won, levelId, time, stars) {
+            console.log(`📊 Aggiornamento stats - Vinto: ${won}, Livello: ${levelId}, Tempo: ${time}s, Stelle: ${stars}`);
+            
+            globalStats.totalGames++;
+            if (won) {
+                globalStats.totalWins++;
+                globalStats.totalTime += time;
+                globalStats.totalStars += stars;
+            }
+            
+            if (!globalStats.gamesPerLevel[levelId]) {
+                globalStats.gamesPerLevel[levelId] = {
+                    played: 0,
+                    won: 0
+                };
+            }
+            
+            globalStats.gamesPerLevel[levelId].played++;
+            if (won) {
+                globalStats.gamesPerLevel[levelId].won++;
+            }
+            
+            console.log('📊 Statistiche aggiornate:', globalStats);
+            saveStats();
+        }
+
+        // Mostra schermata statistiche
+        function showStats() {
+            console.log('📊 Apertura statistiche...');
+            loadStats();
+            const progress = loadProgress();
+            
+            console.log('📊 Dati caricati - Stats:', globalStats, 'Progress:', progress);
+            
+            // Aggiorna statistiche sommarie
+            document.getElementById('totalGamesPlayed').textContent = globalStats.totalGames;
+            document.getElementById('totalWinsValue').textContent = globalStats.totalWins;
+            
+            const winRate = globalStats.totalGames > 0 
+                ? Math.round((globalStats.totalWins / globalStats.totalGames) * 100) 
+                : 0;
+            document.getElementById('winRateValue').textContent = winRate + '%';
+            
+            // Calcola stelle totali dai progressi
+            let totalStars = 0;
+            levels.forEach(level => {
+                totalStars += progress[level.id].stars || 0;
+            });
+            document.getElementById('totalStarsValue').textContent = totalStars + '/60';
+            
+            document.getElementById('totalTimeValue').textContent = formatTime(globalStats.totalTime);
+            
+            const avgTime = globalStats.totalWins > 0 
+                ? Math.round(globalStats.totalTime / globalStats.totalWins) 
+                : 0;
+            document.getElementById('avgTimeValue').textContent = formatTime(avgTime);
+            
+            // Render statistiche per livello
+            const container = document.getElementById('levelStatsContainer');
+            container.innerHTML = '';
+            
+            levels.forEach(level => {
+                const levelProg = progress[level.id];
+                const levelGames = globalStats.gamesPerLevel[level.id] || { played: 0, won: 0 };
+                
+                const row = document.createElement('div');
+                row.className = 'level-stat-row';
+                
+                const stars = '⭐'.repeat(levelProg.stars) + '☆'.repeat(3 - levelProg.stars);
+                const bestTime = levelProg.bestTime ? formatTime(levelProg.bestTime) : '--:--';
+                const plays = levelGames.played;
+                
+                row.innerHTML = `
+                    <div class="level-stat-name">${level.id}. ${level.name}</div>
+                    <div class="level-stat-info">
+                        <div class="level-stat-stars">${stars}</div>
+                        <div class="level-stat-time">⏱️ ${bestTime}</div>
+                        <div class="level-stat-plays">🎮 ${plays} partite</div>
+                    </div>
+                `;
+                
+                container.appendChild(row);
+            });
+            
+            // Mostra schermata statistiche
+            document.getElementById('levelSelection').style.display = 'none';
+            document.getElementById('gameScreen').style.display = 'none';
+            document.getElementById('statsScreen').style.display = 'block';
+        }
+
+        // Chiudi statistiche
+        function closeStats() {
+            document.getElementById('statsScreen').style.display = 'none';
+            document.getElementById('levelSelection').style.display = 'block';
+        }
+
+        // Azzera tutte le statistiche
+        function resetAllStats() {
+            if (confirm('⚠️ Sei sicuro di voler azzerare TUTTE le statistiche?\nQuesta azione non può essere annullata!')) {
+                globalStats = {
+                    totalGames: 0,
+                    totalWins: 0,
+                    totalTime: 0,
+                    totalStars: 0,
+                    gamesPerLevel: {}
+                };
+                saveStats();
+                showStats();
+                alert('✅ Statistiche azzerate!');
+            }
+        }
+
+        // Funzione di test per verificare le statistiche
+        function testStats() {
+            console.log('🧪 Test statistiche...');
+            // Simula 3 vittorie
+            updateStats(true, 1, 120, 3); // Livello 1, 2 minuti, 3 stelle
+            updateStats(true, 2, 180, 2); // Livello 2, 3 minuti, 2 stelle
+            updateStats(true, 3, 240, 1); // Livello 3, 4 minuti, 1 stella
+            // Ricarica la visualizzazione
+            showStats();
+            alert('✅ Aggiunte 3 partite di test!\nControlla i valori nella console (F12)');
+        }
+
+        // Calcola le stelle guadagnate
+        function calculateStars(level, time, shuffles) {
+            if (shuffles > 2) return 1; // Max 1 stella se usi più di 2 rimescolamenti
+            
+            if (time <= level.targetTime && shuffles === 0) {
+                return 3; // Tempo eccellente senza rimescolamenti
+            } else if (time <= level.goodTime && shuffles <= 1) {
+                return 2; // Buon tempo con massimo 1 rimescolamento
+            } else {
+                return 1; // Completato comunque
+            }
+        }
+
+        // Funzione per ottenere il layout selezionato
+        function getLayout() {
+            const layoutType = document.getElementById('layoutSelect').value;
+            
+            const layouts = {
+                classico: [
+                    // Layer 0 (base)
+                    {x: 1, y: 0, z: 0}, {x: 2, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0}, {x: 7, y: 0, z: 0}, {x: 8, y: 0, z: 0}, {x: 9, y: 0, z: 0}, {x: 10, y: 0, z: 0}, {x: 11, y: 0, z: 0}, {x: 12, y: 0, z: 0},
+                    {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0}, {x: 9, y: 1, z: 0}, {x: 10, y: 1, z: 0}, {x: 11, y: 1, z: 0},
+                    {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0}, {x: 9, y: 2, z: 0}, {x: 10, y: 2, z: 0}, {x: 11, y: 2, z: 0}, {x: 12, y: 2, z: 0},
+                    {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0}, {x: 9, y: 3, z: 0}, {x: 10, y: 3, z: 0}, {x: 11, y: 3, z: 0},
+                    {x: 1, y: 4, z: 0}, {x: 2, y: 4, z: 0}, {x: 3, y: 4, z: 0}, {x: 4, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0}, {x: 7, y: 4, z: 0}, {x: 8, y: 4, z: 0}, {x: 9, y: 4, z: 0}, {x: 10, y: 4, z: 0}, {x: 11, y: 4, z: 0}, {x: 12, y: 4, z: 0},
+                    // Layer 1
+                    {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1}, {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1}, {x: 9, y: 1, z: 1}, {x: 10, y: 1, z: 1},
+                    {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1}, {x: 8, y: 2, z: 1}, {x: 9, y: 2, z: 1}, {x: 10, y: 2, z: 1},
+                    {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1}, {x: 7, y: 3, z: 1}, {x: 8, y: 3, z: 1}, {x: 9, y: 3, z: 1}, {x: 10, y: 3, z: 1},
+                    // Layer 2
+                    {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2}, {x: 7, y: 1, z: 2}, {x: 8, y: 1, z: 2},
+                    {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}, {x: 7, y: 2, z: 2}, {x: 8, y: 2, z: 2},
+                    {x: 5, y: 3, z: 2}, {x: 6, y: 3, z: 2}, {x: 7, y: 3, z: 2}, {x: 8, y: 3, z: 2},
+                    // Layer 3
+                    {x: 6, y: 2, z: 3}, {x: 7, y: 2, z: 3}
+                ],
+                
+                piramide: [
+                    // Layer 0
+                    {x: 0, y: 0, z: 0}, {x: 1, y: 0, z: 0}, {x: 2, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0}, {x: 7, y: 0, z: 0},
+                    {x: 0, y: 1, z: 0}, {x: 1, y: 1, z: 0}, {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0},
+                    {x: 0, y: 2, z: 0}, {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0},
+                    {x: 0, y: 3, z: 0}, {x: 1, y: 3, z: 0}, {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0},
+                    // Layer 1
+                    {x: 1, y: 1, z: 1}, {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1},
+                    {x: 1, y: 2, z: 1}, {x: 2, y: 2, z: 1}, {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1},
+                    // Layer 2
+                    {x: 2, y: 1, z: 2}, {x: 3, y: 1, z: 2}, {x: 4, y: 1, z: 2}, {x: 5, y: 1, z: 2},
+                    {x: 2, y: 2, z: 2}, {x: 3, y: 2, z: 2}, {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2},
+                    // Layer 3
+                    {x: 3, y: 1, z: 3}, {x: 4, y: 1, z: 3},
+                    {x: 3, y: 2, z: 3}, {x: 4, y: 2, z: 3},
+                    // Layer 4
+                    {x: 3, y: 1, z: 4}, {x: 4, y: 1, z: 4}
+                ],
+                
+                facile: [
+                    // Layer 0
+                    {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0},
+                    {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0},
+                    {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0},
+                    // Layer 1
+                    {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1},
+                    {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1},
+                    {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1},
+                    // Layer 2
+                    {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2}
+                ],
+                
+                torre: [
+                    // Layer 0
+                    {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0},
+                    {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0},
+                    {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0},
+                    {x: 3, y: 4, z: 0}, {x: 4, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0},
+                    // Layer 1
+                    {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1},
+                    {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1},
+                    {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1},
+                    {x: 3, y: 4, z: 1}, {x: 4, y: 4, z: 1}, {x: 5, y: 4, z: 1}, {x: 6, y: 4, z: 1},
+                    // Layer 2
+                    {x: 3, y: 1, z: 2}, {x: 4, y: 1, z: 2}, {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2},
+                    {x: 3, y: 2, z: 2}, {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2},
+                    {x: 3, y: 3, z: 2}, {x: 4, y: 3, z: 2}, {x: 5, y: 3, z: 2}, {x: 6, y: 3, z: 2},
+                    {x: 3, y: 4, z: 2}, {x: 4, y: 4, z: 2}, {x: 5, y: 4, z: 2}, {x: 6, y: 4, z: 2},
+                    // Layer 3
+                    {x: 3, y: 2, z: 3}, {x: 4, y: 2, z: 3}, {x: 5, y: 2, z: 3}, {x: 6, y: 2, z: 3},
+                    {x: 3, y: 3, z: 3}, {x: 4, y: 3, z: 3}, {x: 5, y: 3, z: 3}, {x: 6, y: 3, z: 3},
+                    // Layer 4
+                    {x: 4, y: 2, z: 4}, {x: 5, y: 2, z: 4},
+                    {x: 4, y: 3, z: 4}, {x: 5, y: 3, z: 4}
+                ],
+                
+                croce: [
+                    // Layer 0 - forma a croce
+                    {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0},
+                    {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0},
+                    {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0},
+                    {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0},
+                    {x: 4, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0},
+                    // Layer 1
+                    {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1},
+                    {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1},
+                    {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1},
+                    // Layer 2
+                    {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2},
+                    // Layer 3
+                    {x: 5, y: 2, z: 3}
+                ],
+                
+                doppia_torre: [
+                    // Torre sinistra - Layer 0
+                    {x: 1, y: 1, z: 0}, {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0},
+                    {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0},
+                    {x: 1, y: 3, z: 0}, {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0},
+                    // Torre destra - Layer 0
+                    {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0}, {x: 9, y: 1, z: 0},
+                    {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0}, {x: 9, y: 2, z: 0},
+                    {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0}, {x: 9, y: 3, z: 0},
+                    // Ponte centrale
+                    {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0},
+                    // Torre sinistra - Layer 1
+                    {x: 1, y: 1, z: 1}, {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1},
+                    {x: 1, y: 2, z: 1}, {x: 2, y: 2, z: 1}, {x: 3, y: 2, z: 1},
+                    {x: 1, y: 3, z: 1}, {x: 2, y: 3, z: 1}, {x: 3, y: 3, z: 1},
+                    // Torre destra - Layer 1
+                    {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1}, {x: 9, y: 1, z: 1},
+                    {x: 7, y: 2, z: 1}, {x: 8, y: 2, z: 1}, {x: 9, y: 2, z: 1},
+                    {x: 7, y: 3, z: 1}, {x: 8, y: 3, z: 1}, {x: 9, y: 3, z: 1},
+                    // Torre sinistra - Layer 2
+                    {x: 1, y: 2, z: 2}, {x: 2, y: 2, z: 2}, {x: 3, y: 2, z: 2},
+                    // Torre destra - Layer 2
+                    {x: 7, y: 2, z: 2}, {x: 8, y: 2, z: 2}, {x: 9, y: 2, z: 2},
+                    // Cime
+                    {x: 2, y: 2, z: 3},
+                    {x: 8, y: 2, z: 3}
+                ],
+                
+                fortezza: [
+                    // Mura esterne - Layer 0
+                    {x: 0, y: 0, z: 0}, {x: 1, y: 0, z: 0}, {x: 2, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0}, {x: 7, y: 0, z: 0}, {x: 8, y: 0, z: 0},
+                    {x: 0, y: 1, z: 0}, {x: 8, y: 1, z: 0},
+                    {x: 0, y: 2, z: 0}, {x: 8, y: 2, z: 0},
+                    {x: 0, y: 3, z: 0}, {x: 8, y: 3, z: 0},
+                    {x: 0, y: 4, z: 0}, {x: 1, y: 4, z: 0}, {x: 2, y: 4, z: 0}, {x: 3, y: 4, z: 0}, {x: 4, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0}, {x: 7, y: 4, z: 0}, {x: 8, y: 4, z: 0},
+                    // Area interna - Layer 0
+                    {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0},
+                    {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0},
+                    {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0},
+                    // Layer 1
+                    {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1},
+                    {x: 2, y: 2, z: 1}, {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1},
+                    {x: 2, y: 3, z: 1}, {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1},
+                    // Layer 2
+                    {x: 3, y: 1, z: 2}, {x: 4, y: 1, z: 2}, {x: 5, y: 1, z: 2},
+                    {x: 3, y: 2, z: 2}, {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2},
+                    {x: 3, y: 3, z: 2}, {x: 4, y: 3, z: 2}, {x: 5, y: 3, z: 2},
+                    // Layer 3
+                    {x: 4, y: 2, z: 3}
+                ],
+                
+                castello: [
+                    // Base completa - Layer 0
+                    {x: 0, y: 0, z: 0}, {x: 1, y: 0, z: 0}, {x: 2, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0}, {x: 7, y: 0, z: 0}, {x: 8, y: 0, z: 0}, {x: 9, y: 0, z: 0}, {x: 10, y: 0, z: 0},
+                    {x: 0, y: 1, z: 0}, {x: 1, y: 1, z: 0}, {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0}, {x: 9, y: 1, z: 0}, {x: 10, y: 1, z: 0},
+                    {x: 0, y: 2, z: 0}, {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0}, {x: 9, y: 2, z: 0}, {x: 10, y: 2, z: 0},
+                    {x: 0, y: 3, z: 0}, {x: 1, y: 3, z: 0}, {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0}, {x: 9, y: 3, z: 0}, {x: 10, y: 3, z: 0},
+                    {x: 0, y: 4, z: 0}, {x: 1, y: 4, z: 0}, {x: 2, y: 4, z: 0}, {x: 3, y: 4, z: 0}, {x: 4, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0}, {x: 7, y: 4, z: 0}, {x: 8, y: 4, z: 0}, {x: 9, y: 4, z: 0}, {x: 10, y: 4, z: 0},
+                    // Layer 1
+                    {x: 1, y: 1, z: 1}, {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1}, {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1}, {x: 9, y: 1, z: 1},
+                    {x: 1, y: 2, z: 1}, {x: 2, y: 2, z: 1}, {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1}, {x: 8, y: 2, z: 1}, {x: 9, y: 2, z: 1},
+                    {x: 1, y: 3, z: 1}, {x: 2, y: 3, z: 1}, {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1}, {x: 7, y: 3, z: 1}, {x: 8, y: 3, z: 1}, {x: 9, y: 3, z: 1},
+                    // Layer 2
+                    {x: 2, y: 1, z: 2}, {x: 3, y: 1, z: 2}, {x: 4, y: 1, z: 2}, {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2}, {x: 7, y: 1, z: 2}, {x: 8, y: 1, z: 2},
+                    {x: 2, y: 2, z: 2}, {x: 3, y: 2, z: 2}, {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}, {x: 7, y: 2, z: 2}, {x: 8, y: 2, z: 2},
+                    {x: 2, y: 3, z: 2}, {x: 3, y: 3, z: 2}, {x: 4, y: 3, z: 2}, {x: 5, y: 3, z: 2}, {x: 6, y: 3, z: 2}, {x: 7, y: 3, z: 2}, {x: 8, y: 3, z: 2},
+                    // Layer 3
+                    {x: 3, y: 1, z: 3}, {x: 4, y: 1, z: 3}, {x: 5, y: 1, z: 3}, {x: 6, y: 1, z: 3}, {x: 7, y: 1, z: 3},
+                    {x: 3, y: 2, z: 3}, {x: 4, y: 2, z: 3}, {x: 5, y: 2, z: 3}, {x: 6, y: 2, z: 3}, {x: 7, y: 2, z: 3},
+                    {x: 3, y: 3, z: 3}, {x: 4, y: 3, z: 3}, {x: 5, y: 3, z: 3}, {x: 6, y: 3, z: 3}, {x: 7, y: 3, z: 3},
+                    // Layer 4
+                    {x: 4, y: 1, z: 4}, {x: 5, y: 1, z: 4}, {x: 6, y: 1, z: 4},
+                    {x: 4, y: 2, z: 4}, {x: 5, y: 2, z: 4}, {x: 6, y: 2, z: 4},
+                    {x: 4, y: 3, z: 4}, {x: 5, y: 3, z: 4}, {x: 6, y: 3, z: 4},
+                    // Layer 5
+                    {x: 5, y: 2, z: 5}
+                ],
+                
+                stella: [
+                    // Layout a forma di stella - Layer 0
+                    {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0},
+                    {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0},
+                    {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0}, {x: 9, y: 2, z: 0},
+                    {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0},
+                    {x: 0, y: 4, z: 0}, {x: 1, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0}, {x: 10, y: 4, z: 0}, {x: 11, y: 4, z: 0},
+                    // Layer 1
+                    {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1},
+                    {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1},
+                    {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1},
+                    // Layer 2
+                    {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}
+                ],
+                
+                diamante: [
+                    // Layout a forma di diamante - Layer 0
+                    {x: 5, y: 0, z: 0},
+                    {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0},
+                    {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0},
+                    {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0},
+                    {x: 3, y: 4, z: 0}, {x: 4, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0}, {x: 7, y: 4, z: 0},
+                    {x: 4, y: 5, z: 0}, {x: 5, y: 5, z: 0}, {x: 6, y: 5, z: 0},
+                    {x: 5, y: 6, z: 0},
+                    // Layer 1
+                    {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1},
+                    {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1}, {x: 7, y: 3, z: 1},
+                    {x: 4, y: 4, z: 1}, {x: 5, y: 4, z: 1}, {x: 6, y: 4, z: 1},
+                    // Layer 2
+                    {x: 4, y: 3, z: 2}, {x: 5, y: 3, z: 2}, {x: 6, y: 3, z: 2},
+                    // Layer 3
+                    {x: 5, y: 3, z: 3}
+                ],
+                
+                mega_piramide: [
+                    // Piramide molto grande - Layer 0
+                    {x: 0, y: 0, z: 0}, {x: 1, y: 0, z: 0}, {x: 2, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0}, {x: 7, y: 0, z: 0}, {x: 8, y: 0, z: 0}, {x: 9, y: 0, z: 0},
+                    {x: 0, y: 1, z: 0}, {x: 1, y: 1, z: 0}, {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0}, {x: 9, y: 1, z: 0},
+                    {x: 0, y: 2, z: 0}, {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0}, {x: 9, y: 2, z: 0},
+                    {x: 0, y: 3, z: 0}, {x: 1, y: 3, z: 0}, {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0}, {x: 9, y: 3, z: 0},
+                    // Layer 1
+                    {x: 1, y: 1, z: 1}, {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1}, {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1},
+                    {x: 1, y: 2, z: 1}, {x: 2, y: 2, z: 1}, {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1}, {x: 8, y: 2, z: 1},
+                    // Layer 2
+                    {x: 2, y: 1, z: 2}, {x: 3, y: 1, z: 2}, {x: 4, y: 1, z: 2}, {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2}, {x: 7, y: 1, z: 2},
+                    {x: 2, y: 2, z: 2}, {x: 3, y: 2, z: 2}, {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}, {x: 7, y: 2, z: 2},
+                    // Layer 3
+                    {x: 3, y: 1, z: 3}, {x: 4, y: 1, z: 3}, {x: 5, y: 1, z: 3}, {x: 6, y: 1, z: 3},
+                    {x: 3, y: 2, z: 3}, {x: 4, y: 2, z: 3}, {x: 5, y: 2, z: 3}, {x: 6, y: 2, z: 3},
+                    // Layer 4
+                    {x: 4, y: 1, z: 4}, {x: 5, y: 1, z: 4},
+                    {x: 4, y: 2, z: 4}, {x: 5, y: 2, z: 4}
+                ],
+                
+                labirinto: [
+                    // Layout labirinto complesso
+                    {x: 1, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 7, y: 0, z: 0}, {x: 9, y: 0, z: 0},
+                    {x: 1, y: 1, z: 0}, {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0}, {x: 9, y: 1, z: 0},
+                    {x: 1, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 9, y: 2, z: 0},
+                    {x: 1, y: 3, z: 0}, {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0}, {x: 9, y: 3, z: 0},
+                    {x: 1, y: 4, z: 0}, {x: 3, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 7, y: 4, z: 0}, {x: 9, y: 4, z: 0},
+                    // Layer 1
+                    {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1}, {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1},
+                    {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1},
+                    {x: 2, y: 3, z: 1}, {x: 3, y: 3, z: 1}, {x: 7, y: 3, z: 1}, {x: 8, y: 3, z: 1},
+                    // Layer 2
+                    {x: 5, y: 2, z: 2}
+                ],
+                
+                castello_grande: [
+                    // Castello molto grande
+                    {x: 0, y: 0, z: 0}, {x: 1, y: 0, z: 0}, {x: 2, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0}, {x: 7, y: 0, z: 0}, {x: 8, y: 0, z: 0}, {x: 9, y: 0, z: 0}, {x: 10, y: 0, z: 0}, {x: 11, y: 0, z: 0},
+                    {x: 0, y: 1, z: 0}, {x: 1, y: 1, z: 0}, {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0}, {x: 9, y: 1, z: 0}, {x: 10, y: 1, z: 0}, {x: 11, y: 1, z: 0},
+                    {x: 0, y: 2, z: 0}, {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0}, {x: 9, y: 2, z: 0}, {x: 10, y: 2, z: 0}, {x: 11, y: 2, z: 0},
+                    {x: 0, y: 3, z: 0}, {x: 1, y: 3, z: 0}, {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0}, {x: 9, y: 3, z: 0}, {x: 10, y: 3, z: 0}, {x: 11, y: 3, z: 0},
+                    {x: 0, y: 4, z: 0}, {x: 1, y: 4, z: 0}, {x: 2, y: 4, z: 0}, {x: 3, y: 4, z: 0}, {x: 4, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0}, {x: 7, y: 4, z: 0}, {x: 8, y: 4, z: 0}, {x: 9, y: 4, z: 0}, {x: 10, y: 4, z: 0}, {x: 11, y: 4, z: 0},
+                    // Layer 1-4 simili al castello originale ma più grandi
+                    {x: 1, y: 1, z: 1}, {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1}, {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1}, {x: 9, y: 1, z: 1}, {x: 10, y: 1, z: 1},
+                    {x: 1, y: 2, z: 1}, {x: 2, y: 2, z: 1}, {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1}, {x: 8, y: 2, z: 1}, {x: 9, y: 2, z: 1}, {x: 10, y: 2, z: 1},
+                    {x: 1, y: 3, z: 1}, {x: 2, y: 3, z: 1}, {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1}, {x: 7, y: 3, z: 1}, {x: 8, y: 3, z: 1}, {x: 9, y: 3, z: 1}, {x: 10, y: 3, z: 1},
+                    // Layer 2
+                    {x: 2, y: 1, z: 2}, {x: 3, y: 1, z: 2}, {x: 4, y: 1, z: 2}, {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2}, {x: 7, y: 1, z: 2}, {x: 8, y: 1, z: 2}, {x: 9, y: 1, z: 2},
+                    {x: 2, y: 2, z: 2}, {x: 3, y: 2, z: 2}, {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}, {x: 7, y: 2, z: 2}, {x: 8, y: 2, z: 2}, {x: 9, y: 2, z: 2},
+                    {x: 2, y: 3, z: 2}, {x: 3, y: 3, z: 2}, {x: 4, y: 3, z: 2}, {x: 5, y: 3, z: 2}, {x: 6, y: 3, z: 2}, {x: 7, y: 3, z: 2}, {x: 8, y: 3, z: 2}, {x: 9, y: 3, z: 2},
+                    // Layer 3
+                    {x: 3, y: 1, z: 3}, {x: 4, y: 1, z: 3}, {x: 5, y: 1, z: 3}, {x: 6, y: 1, z: 3}, {x: 7, y: 1, z: 3}, {x: 8, y: 1, z: 3},
+                    {x: 3, y: 2, z: 3}, {x: 4, y: 2, z: 3}, {x: 5, y: 2, z: 3}, {x: 6, y: 2, z: 3}, {x: 7, y: 2, z: 3}, {x: 8, y: 2, z: 3},
+                    {x: 3, y: 3, z: 3}, {x: 4, y: 3, z: 3}, {x: 5, y: 3, z: 3}, {x: 6, y: 3, z: 3}, {x: 7, y: 3, z: 3}, {x: 8, y: 3, z: 3},
+                    // Layer 4
+                    {x: 4, y: 1, z: 4}, {x: 5, y: 1, z: 4}, {x: 6, y: 1, z: 4}, {x: 7, y: 1, z: 4},
+                    {x: 4, y: 2, z: 4}, {x: 5, y: 2, z: 4}, {x: 6, y: 2, z: 4}, {x: 7, y: 2, z: 4},
+                    {x: 4, y: 3, z: 4}, {x: 5, y: 3, z: 4}, {x: 6, y: 3, z: 4}, {x: 7, y: 3, z: 4},
+                    // Layer 5
+                    {x: 5, y: 2, z: 5}, {x: 6, y: 2, z: 5}
+                ],
+                
+                tre_torri: [
+                    // Tre torri separate
+                    // Torre sinistra
+                    {x: 1, y: 1, z: 0}, {x: 2, y: 1, z: 0}, {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 1, y: 3, z: 0}, {x: 2, y: 3, z: 0},
+                    {x: 1, y: 1, z: 1}, {x: 2, y: 1, z: 1}, {x: 1, y: 2, z: 1}, {x: 2, y: 2, z: 1}, {x: 1, y: 3, z: 1}, {x: 2, y: 3, z: 1},
+                    {x: 1, y: 2, z: 2}, {x: 2, y: 2, z: 2},
+                    // Torre centrale
+                    {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0},
+                    {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1},
+                    {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2}, {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}, {x: 5, y: 3, z: 2}, {x: 6, y: 3, z: 2},
+                    {x: 5, y: 2, z: 3}, {x: 6, y: 2, z: 3},
+                    // Torre destra
+                    {x: 9, y: 1, z: 0}, {x: 10, y: 1, z: 0}, {x: 9, y: 2, z: 0}, {x: 10, y: 2, z: 0}, {x: 9, y: 3, z: 0}, {x: 10, y: 3, z: 0},
+                    {x: 9, y: 1, z: 1}, {x: 10, y: 1, z: 1}, {x: 9, y: 2, z: 1}, {x: 10, y: 2, z: 1}, {x: 9, y: 3, z: 1}, {x: 10, y: 3, z: 1},
+                    {x: 9, y: 2, z: 2}, {x: 10, y: 2, z: 2}
+                ],
+                
+                montagna: [
+                    // Montagna alta a strati
+                    {x: 2, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0}, {x: 7, y: 0, z: 0}, {x: 8, y: 0, z: 0},
+                    {x: 1, y: 1, z: 0}, {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0}, {x: 9, y: 1, z: 0},
+                    {x: 0, y: 2, z: 0}, {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0}, {x: 9, y: 2, z: 0}, {x: 10, y: 2, z: 0},
+                    // Layer 1
+                    {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1}, {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1},
+                    {x: 1, y: 2, z: 1}, {x: 2, y: 2, z: 1}, {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1}, {x: 8, y: 2, z: 1}, {x: 9, y: 2, z: 1},
+                    // Layer 2
+                    {x: 3, y: 1, z: 2}, {x: 4, y: 1, z: 2}, {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2}, {x: 7, y: 1, z: 2},
+                    {x: 2, y: 2, z: 2}, {x: 3, y: 2, z: 2}, {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}, {x: 7, y: 2, z: 2}, {x: 8, y: 2, z: 2},
+                    // Layer 3
+                    {x: 4, y: 1, z: 3}, {x: 5, y: 1, z: 3}, {x: 6, y: 1, z: 3},
+                    {x: 3, y: 2, z: 3}, {x: 4, y: 2, z: 3}, {x: 5, y: 2, z: 3}, {x: 6, y: 2, z: 3}, {x: 7, y: 2, z: 3},
+                    // Layer 4
+                    {x: 4, y: 2, z: 4}, {x: 5, y: 2, z: 4}, {x: 6, y: 2, z: 4},
+                    // Layer 5
+                    {x: 5, y: 2, z: 5}
+                ],
+                
+                tempio: [
+                    // Tempio complesso
+                    {x: 0, y: 0, z: 0}, {x: 11, y: 0, z: 0},
+                    {x: 0, y: 1, z: 0}, {x: 1, y: 1, z: 0}, {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0}, {x: 9, y: 1, z: 0}, {x: 10, y: 1, z: 0}, {x: 11, y: 1, z: 0},
+                    {x: 0, y: 2, z: 0}, {x: 1, y: 2, z: 0}, {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0}, {x: 9, y: 2, z: 0}, {x: 10, y: 2, z: 0}, {x: 11, y: 2, z: 0},
+                    {x: 0, y: 3, z: 0}, {x: 1, y: 3, z: 0}, {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0}, {x: 9, y: 3, z: 0}, {x: 10, y: 3, z: 0}, {x: 11, y: 3, z: 0},
+                    {x: 0, y: 4, z: 0}, {x: 11, y: 4, z: 0},
+                    // Layer 1
+                    {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1}, {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1}, {x: 9, y: 1, z: 1},
+                    {x: 2, y: 2, z: 1}, {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1}, {x: 8, y: 2, z: 1}, {x: 9, y: 2, z: 1},
+                    {x: 2, y: 3, z: 1}, {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1}, {x: 7, y: 3, z: 1}, {x: 8, y: 3, z: 1}, {x: 9, y: 3, z: 1},
+                    // Layer 2
+                    {x: 3, y: 1, z: 2}, {x: 4, y: 1, z: 2}, {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2}, {x: 7, y: 1, z: 2}, {x: 8, y: 1, z: 2},
+                    {x: 3, y: 2, z: 2}, {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}, {x: 7, y: 2, z: 2}, {x: 8, y: 2, z: 2},
+                    {x: 3, y: 3, z: 2}, {x: 4, y: 3, z: 2}, {x: 5, y: 3, z: 2}, {x: 6, y: 3, z: 2}, {x: 7, y: 3, z: 2}, {x: 8, y: 3, z: 2},
+                    // Layer 3
+                    {x: 4, y: 2, z: 3}, {x: 5, y: 2, z: 3}, {x: 6, y: 2, z: 3}, {x: 7, y: 2, z: 3},
+                    // Layer 4
+                    {x: 5, y: 2, z: 4}, {x: 6, y: 2, z: 4}
+                ],
+                
+                fortezza_massima: [
+                    // Fortezza gigante
+                    {x: 0, y: 0, z: 0}, {x: 1, y: 0, z: 0}, {x: 2, y: 0, z: 0}, {x: 3, y: 0, z: 0}, {x: 4, y: 0, z: 0}, {x: 5, y: 0, z: 0}, {x: 6, y: 0, z: 0}, {x: 7, y: 0, z: 0}, {x: 8, y: 0, z: 0}, {x: 9, y: 0, z: 0}, {x: 10, y: 0, z: 0},
+                    {x: 0, y: 1, z: 0}, {x: 10, y: 1, z: 0},
+                    {x: 0, y: 2, z: 0}, {x: 10, y: 2, z: 0},
+                    {x: 0, y: 3, z: 0}, {x: 10, y: 3, z: 0},
+                    {x: 0, y: 4, z: 0}, {x: 10, y: 4, z: 0},
+                    {x: 0, y: 5, z: 0}, {x: 1, y: 5, z: 0}, {x: 2, y: 5, z: 0}, {x: 3, y: 5, z: 0}, {x: 4, y: 5, z: 0}, {x: 5, y: 5, z: 0}, {x: 6, y: 5, z: 0}, {x: 7, y: 5, z: 0}, {x: 8, y: 5, z: 0}, {x: 9, y: 5, z: 0}, {x: 10, y: 5, z: 0},
+                    // Area interna
+                    {x: 2, y: 1, z: 0}, {x: 3, y: 1, z: 0}, {x: 4, y: 1, z: 0}, {x: 5, y: 1, z: 0}, {x: 6, y: 1, z: 0}, {x: 7, y: 1, z: 0}, {x: 8, y: 1, z: 0},
+                    {x: 2, y: 2, z: 0}, {x: 3, y: 2, z: 0}, {x: 4, y: 2, z: 0}, {x: 5, y: 2, z: 0}, {x: 6, y: 2, z: 0}, {x: 7, y: 2, z: 0}, {x: 8, y: 2, z: 0},
+                    {x: 2, y: 3, z: 0}, {x: 3, y: 3, z: 0}, {x: 4, y: 3, z: 0}, {x: 5, y: 3, z: 0}, {x: 6, y: 3, z: 0}, {x: 7, y: 3, z: 0}, {x: 8, y: 3, z: 0},
+                    {x: 2, y: 4, z: 0}, {x: 3, y: 4, z: 0}, {x: 4, y: 4, z: 0}, {x: 5, y: 4, z: 0}, {x: 6, y: 4, z: 0}, {x: 7, y: 4, z: 0}, {x: 8, y: 4, z: 0},
+                    // Layer 1
+                    {x: 2, y: 1, z: 1}, {x: 3, y: 1, z: 1}, {x: 4, y: 1, z: 1}, {x: 5, y: 1, z: 1}, {x: 6, y: 1, z: 1}, {x: 7, y: 1, z: 1}, {x: 8, y: 1, z: 1},
+                    {x: 2, y: 2, z: 1}, {x: 3, y: 2, z: 1}, {x: 4, y: 2, z: 1}, {x: 5, y: 2, z: 1}, {x: 6, y: 2, z: 1}, {x: 7, y: 2, z: 1}, {x: 8, y: 2, z: 1},
+                    {x: 2, y: 3, z: 1}, {x: 3, y: 3, z: 1}, {x: 4, y: 3, z: 1}, {x: 5, y: 3, z: 1}, {x: 6, y: 3, z: 1}, {x: 7, y: 3, z: 1}, {x: 8, y: 3, z: 1},
+                    {x: 2, y: 4, z: 1}, {x: 3, y: 4, z: 1}, {x: 4, y: 4, z: 1}, {x: 5, y: 4, z: 1}, {x: 6, y: 4, z: 1}, {x: 7, y: 4, z: 1}, {x: 8, y: 4, z: 1},
+                    // Layer 2
+                    {x: 3, y: 1, z: 2}, {x: 4, y: 1, z: 2}, {x: 5, y: 1, z: 2}, {x: 6, y: 1, z: 2}, {x: 7, y: 1, z: 2},
+                    {x: 3, y: 2, z: 2}, {x: 4, y: 2, z: 2}, {x: 5, y: 2, z: 2}, {x: 6, y: 2, z: 2}, {x: 7, y: 2, z: 2},
+                    {x: 3, y: 3, z: 2}, {x: 4, y: 3, z: 2}, {x: 5, y: 3, z: 2}, {x: 6, y: 3, z: 2}, {x: 7, y: 3, z: 2},
+                    {x: 3, y: 4, z: 2}, {x: 4, y: 4, z: 2}, {x: 5, y: 4, z: 2}, {x: 6, y: 4, z: 2}, {x: 7, y: 4, z: 2},
+                    // Layer 3
+                    {x: 4, y: 2, z: 3}, {x: 5, y: 2, z: 3}, {x: 6, y: 2, z: 3},
+                    {x: 4, y: 3, z: 3}, {x: 5, y: 3, z: 3}, {x: 6, y: 3, z: 3},
+                    // Layer 4
+                    {x: 5, y: 2, z: 4}, {x: 5, y: 3, z: 4}
+                ],
+                
+                citta: [
+                    // Città complessa con edifici multipli - molto grande
+                    ...Array.from({length: 12}, (_, x) => ({x, y: 0, z: 0})),
+                    ...Array.from({length: 12}, (_, x) => ({x, y: 1, z: 0})),
+                    ...Array.from({length: 12}, (_, x) => ({x, y: 2, z: 0})),
+                    ...Array.from({length: 12}, (_, x) => ({x, y: 3, z: 0})),
+                    ...Array.from({length: 12}, (_, x) => ({x, y: 4, z: 0})),
+                    ...Array.from({length: 12}, (_, x) => ({x, y: 5, z: 0})),
+                    // Layer 1
+                    ...Array.from({length: 10}, (_, i) => ({x: i + 1, y: 1, z: 1})),
+                    ...Array.from({length: 10}, (_, i) => ({x: i + 1, y: 2, z: 1})),
+                    ...Array.from({length: 10}, (_, i) => ({x: i + 1, y: 3, z: 1})),
+                    ...Array.from({length: 10}, (_, i) => ({x: i + 1, y: 4, z: 1})),
+                    // Layer 2
+                    ...Array.from({length: 8}, (_, i) => ({x: i + 2, y: 1, z: 2})),
+                    ...Array.from({length: 8}, (_, i) => ({x: i + 2, y: 2, z: 2})),
+                    ...Array.from({length: 8}, (_, i) => ({x: i + 2, y: 3, z: 2})),
+                    ...Array.from({length: 8}, (_, i) => ({x: i + 2, y: 4, z: 2})),
+                    // Layer 3
+                    {x: 3, y: 2, z: 3}, {x: 4, y: 2, z: 3}, {x: 5, y: 2, z: 3}, {x: 6, y: 2, z: 3}, {x: 7, y: 2, z: 3}, {x: 8, y: 2, z: 3},
+                    {x: 3, y: 3, z: 3}, {x: 4, y: 3, z: 3}, {x: 5, y: 3, z: 3}, {x: 6, y: 3, z: 3}, {x: 7, y: 3, z: 3}, {x: 8, y: 3, z: 3},
+                    // Layer 4
+                    {x: 4, y: 2, z: 4}, {x: 5, y: 2, z: 4}, {x: 6, y: 2, z: 4}, {x: 7, y: 2, z: 4},
+                    {x: 4, y: 3, z: 4}, {x: 5, y: 3, z: 4}, {x: 6, y: 3, z: 4}, {x: 7, y: 3, z: 4},
+                    // Layer 5
+                    {x: 5, y: 2, z: 5}, {x: 6, y: 2, z: 5},
+                    {x: 5, y: 3, z: 5}, {x: 6, y: 3, z: 5}
+                ],
+                
+                mega_castello: [
+                    // Il castello più grande - basato sul castello ma amplificato
+                    ...Array.from({length: 14}, (_, x) => ({x, y: 0, z: 0})),
+                    ...Array.from({length: 14}, (_, x) => ({x, y: 1, z: 0})),
+                    ...Array.from({length: 14}, (_, x) => ({x, y: 2, z: 0})),
+                    ...Array.from({length: 14}, (_, x) => ({x, y: 3, z: 0})),
+                    ...Array.from({length: 14}, (_, x) => ({x, y: 4, z: 0})),
+                    ...Array.from({length: 14}, (_, x) => ({x, y: 5, z: 0})),
+                    // Layer 1
+                    ...Array.from({length: 12}, (_, i) => ({x: i + 1, y: 1, z: 1})),
+                    ...Array.from({length: 12}, (_, i) => ({x: i + 1, y: 2, z: 1})),
+                    ...Array.from({length: 12}, (_, i) => ({x: i + 1, y: 3, z: 1})),
+                    ...Array.from({length: 12}, (_, i) => ({x: i + 1, y: 4, z: 1})),
+                    // Layer 2
+                    ...Array.from({length: 10}, (_, i) => ({x: i + 2, y: 1, z: 2})),
+                    ...Array.from({length: 10}, (_, i) => ({x: i + 2, y: 2, z: 2})),
+                    ...Array.from({length: 10}, (_, i) => ({x: i + 2, y: 3, z: 2})),
+                    ...Array.from({length: 10}, (_, i) => ({x: i + 2, y: 4, z: 2})),
+                    // Layer 3
+                    ...Array.from({length: 8}, (_, i) => ({x: i + 3, y: 1, z: 3})),
+                    ...Array.from({length: 8}, (_, i) => ({x: i + 3, y: 2, z: 3})),
+                    ...Array.from({length: 8}, (_, i) => ({x: i + 3, y: 3, z: 3})),
+                    ...Array.from({length: 8}, (_, i) => ({x: i + 3, y: 4, z: 3})),
+                    // Layer 4
+                    {x: 4, y: 1, z: 4}, {x: 5, y: 1, z: 4}, {x: 6, y: 1, z: 4}, {x: 7, y: 1, z: 4}, {x: 8, y: 1, z: 4}, {x: 9, y: 1, z: 4},
+                    {x: 4, y: 2, z: 4}, {x: 5, y: 2, z: 4}, {x: 6, y: 2, z: 4}, {x: 7, y: 2, z: 4}, {x: 8, y: 2, z: 4}, {x: 9, y: 2, z: 4},
+                    {x: 4, y: 3, z: 4}, {x: 5, y: 3, z: 4}, {x: 6, y: 3, z: 4}, {x: 7, y: 3, z: 4}, {x: 8, y: 3, z: 4}, {x: 9, y: 3, z: 4},
+                    {x: 4, y: 4, z: 4}, {x: 5, y: 4, z: 4}, {x: 6, y: 4, z: 4}, {x: 7, y: 4, z: 4}, {x: 8, y: 4, z: 4}, {x: 9, y: 4, z: 4},
+                    // Layer 5
+                    {x: 5, y: 2, z: 5}, {x: 6, y: 2, z: 5}, {x: 7, y: 2, z: 5}, {x: 8, y: 2, z: 5},
+                    {x: 5, y: 3, z: 5}, {x: 6, y: 3, z: 5}, {x: 7, y: 3, z: 5}, {x: 8, y: 3, z: 5},
+                    // Layer 6
+                    {x: 6, y: 2, z: 6}, {x: 7, y: 2, z: 6},
+                    {x: 6, y: 3, z: 6}, {x: 7, y: 3, z: 6}
+                ],
+                
+                sfida_suprema: [
+                    // La sfida finale - il layout più complesso e grande
+                    ...Array.from({length: 15}, (_, x) => ({x, y: 0, z: 0})),
+                    ...Array.from({length: 15}, (_, x) => ({x, y: 1, z: 0})),
+                    ...Array.from({length: 15}, (_, x) => ({x, y: 2, z: 0})),
+                    ...Array.from({length: 15}, (_, x) => ({x, y: 3, z: 0})),
+                    ...Array.from({length: 15}, (_, x) => ({x, y: 4, z: 0})),
+                    ...Array.from({length: 15}, (_, x) => ({x, y: 5, z: 0})),
+                    ...Array.from({length: 15}, (_, x) => ({x, y: 6, z: 0})),
+                    // Layer 1
+                    ...Array.from({length: 13}, (_, i) => ({x: i + 1, y: 1, z: 1})),
+                    ...Array.from({length: 13}, (_, i) => ({x: i + 1, y: 2, z: 1})),
+                    ...Array.from({length: 13}, (_, i) => ({x: i + 1, y: 3, z: 1})),
+                    ...Array.from({length: 13}, (_, i) => ({x: i + 1, y: 4, z: 1})),
+                    ...Array.from({length: 13}, (_, i) => ({x: i + 1, y: 5, z: 1})),
+                    // Layer 2
+                    ...Array.from({length: 11}, (_, i) => ({x: i + 2, y: 1, z: 2})),
+                    ...Array.from({length: 11}, (_, i) => ({x: i + 2, y: 2, z: 2})),
+                    ...Array.from({length: 11}, (_, i) => ({x: i + 2, y: 3, z: 2})),
+                    ...Array.from({length: 11}, (_, i) => ({x: i + 2, y: 4, z: 2})),
+                    ...Array.from({length: 11}, (_, i) => ({x: i + 2, y: 5, z: 2})),
+                    // Layer 3
+                    ...Array.from({length: 9}, (_, i) => ({x: i + 3, y: 1, z: 3})),
+                    ...Array.from({length: 9}, (_, i) => ({x: i + 3, y: 2, z: 3})),
+                    ...Array.from({length: 9}, (_, i) => ({x: i + 3, y: 3, z: 3})),
+                    ...Array.from({length: 9}, (_, i) => ({x: i + 3, y: 4, z: 3})),
+                    ...Array.from({length: 9}, (_, i) => ({x: i + 3, y: 5, z: 3})),
+                    // Layer 4
+                    ...Array.from({length: 7}, (_, i) => ({x: i + 4, y: 2, z: 4})),
+                    ...Array.from({length: 7}, (_, i) => ({x: i + 4, y: 3, z: 4})),
+                    ...Array.from({length: 7}, (_, i) => ({x: i + 4, y: 4, z: 4})),
+                    // Layer 5
+                    {x: 5, y: 2, z: 5}, {x: 6, y: 2, z: 5}, {x: 7, y: 2, z: 5}, {x: 8, y: 2, z: 5}, {x: 9, y: 2, z: 5},
+                    {x: 5, y: 3, z: 5}, {x: 6, y: 3, z: 5}, {x: 7, y: 3, z: 5}, {x: 8, y: 3, z: 5}, {x: 9, y: 3, z: 5},
+                    {x: 5, y: 4, z: 5}, {x: 6, y: 4, z: 5}, {x: 7, y: 4, z: 5}, {x: 8, y: 4, z: 5}, {x: 9, y: 4, z: 5},
+                    // Layer 6
+                    {x: 6, y: 2, z: 6}, {x: 7, y: 2, z: 6}, {x: 8, y: 2, z: 6},
+                    {x: 6, y: 3, z: 6}, {x: 7, y: 3, z: 6}, {x: 8, y: 3, z: 6},
+                    {x: 6, y: 4, z: 6}, {x: 7, y: 4, z: 6}, {x: 8, y: 4, z: 6},
+                    // Layer 7 - la vetta
+                    {x: 7, y: 3, z: 7}
+                ]
+            };
+            
+            return layouts[layoutType] || layouts.classico;
+        }
+
+        function newGame() {
+            tiles = [];
+            selectedTile = null;
+            matchedCount = 0;
+            shuffleCount = 0;
+            gameHistory = [];
+            document.getElementById('board').innerHTML = '';
+            document.getElementById('winMessage').classList.remove('show');
+            document.getElementById('shuffleBtn').disabled = true;
+            
+            // Reset power-ups (suggerimenti illimitati, solo undo limitato)
+            undoLeft = 3;
+            pauseUsed = false;
+            isPaused = false;
+            document.getElementById('pauseOverlay').classList.remove('show');
+            document.getElementById('pauseBtn').classList.remove('paused');
+            document.getElementById('pauseBtn').textContent = '⏸️ Pausa';
+            updatePowerUpCounts();
+            
+            // Reset timer
+            stopTimer();
+            elapsedSeconds = 0;
+            updateTimerDisplay();
+            startTimer();
+            
+            // Usa il layout del livello corrente
+            const level = levels.find(l => l.id === currentLevel);
+            document.getElementById('layoutSelect').value = level.layout;
+            const layout = getLayout();
+            
+            // Crea coppie di tessere
+            const totalTiles = layout.length;
+            const symbolPool = [];
+            const symbols = getSymbols(); // Usa il set di simboli corrente
+            
+            while (symbolPool.length < totalTiles) {
+                symbols.forEach(symbol => {
+                    if (symbolPool.length < totalTiles) {
+                        symbolPool.push(symbol);
+                        if (symbolPool.length < totalTiles) {
+                            symbolPool.push(symbol);
+                        }
+                    }
+                });
+            }
+            
+            // Mescola
+            symbolPool.sort(() => Math.random() - 0.5);
+            
+            // Crea tessere
+            layout.forEach((pos, index) => {
+                const tile = {
+                    id: index,
+                    symbol: symbolPool[index],
+                    x: pos.x,
+                    y: pos.y,
+                    z: pos.z,
+                    matched: false
+                };
+                tiles.push(tile);
+            });
+            
+            renderBoard();
+            updateTilesLeft();
+        }
+
+        function renderBoard() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            
+            // Calcola lo spaziamento in base alle dimensioni dello schermo
+            const isMobile = window.innerWidth <= 768;
+            const isSmallMobile = window.innerWidth <= 480;
+            
+            const spacing = isSmallMobile ? 56 : (isMobile ? 70 : 70);
+            const vSpacing = isSmallMobile ? 70 : (isMobile ? 85 : 90);
+            const zOffset = isSmallMobile ? 3 : 4;
+            
+            tiles.forEach(tile => {
+                if (tile.matched) return;
+                
+                const tileEl = document.createElement('div');
+                tileEl.className = 'tile ' + getTileClass(tile.symbol);
+                tileEl.textContent = tile.symbol;
+                tileEl.dataset.id = tile.id;
+                
+                const left = tile.x * spacing - tile.z * zOffset;
+                const top = tile.y * vSpacing - tile.z * zOffset;
+                
+                tileEl.style.left = left + 'px';
+                tileEl.style.top = top + 'px';
+                tileEl.style.zIndex = tile.z;
+                
+                const isFree = isTileFree(tile);
+                
+                // In modalità semplice tutte le tessere sono cliccabili
+                if (gameMode === 'simple' || isFree) {
+                    tileEl.onclick = () => selectTile(tile);
+                } else {
+                    // In modalità classica mostra le tessere bloccate
+                    tileEl.classList.add('blocked');
+                }
+                
+                board.appendChild(tileEl);
+            });
+            
+            // Controlla se ci sono mosse disponibili
+            checkAvailableMoves();
+        }
+
+        function isTileFree(tile) {
+            // In modalità semplice, tutte le tessere sono sempre libere
+            if (gameMode === 'simple') {
+                return true;
+            }
+            
+            // Modalità classica: controlla se c'è una tessera sopra
+            const hasAbove = tiles.some(t => 
+                !t.matched && 
+                t.z === tile.z + 1 && 
+                Math.abs(t.x - tile.x) < 1 && 
+                Math.abs(t.y - tile.y) < 1
+            );
+            
+            if (hasAbove) return false;
+            
+            // Controlla se è bloccata sui lati
+            const leftBlocked = tiles.some(t => 
+                !t.matched && 
+                t.z === tile.z && 
+                t.x === tile.x - 1 && 
+                t.y === tile.y
+            );
+            
+            const rightBlocked = tiles.some(t => 
+                !t.matched && 
+                t.z === tile.z && 
+                t.x === tile.x + 1 && 
+                t.y === tile.y
+            );
+            
+            return !(leftBlocked && rightBlocked);
+        }
+
+        function selectTile(tile) {
+            // Rimuovi eventuali suggerimenti quando l'utente clicca
+            document.querySelectorAll('.tile.hint').forEach(el => {
+                el.classList.remove('hint');
+            });
+            
+            const tileEl = document.querySelector(`[data-id="${tile.id}"]`);
+            
+            if (selectedTile === null) {
+                selectedTile = tile;
+                tileEl.classList.add('selected');
+                soundManager.playTileClick();
+            } else if (selectedTile.id === tile.id) {
+                selectedTile = null;
+                tileEl.classList.remove('selected');
+                soundManager.playTileClick();
+            } else if (selectedTile.symbol === tile.symbol) {
+                // Match trovato!
+                const prevTileEl = document.querySelector(`[data-id="${selectedTile.id}"]`);
+                
+                prevTileEl.classList.add('matched');
+                tileEl.classList.add('matched');
+                
+                // Registra la mossa per l'undo
+                gameHistory.push({
+                    tile1Id: selectedTile.id,
+                    tile2Id: tile.id,
+                    symbol: tile.symbol
+                });
+                
+                tiles.find(t => t.id === selectedTile.id).matched = true;
+                tiles.find(t => t.id === tile.id).matched = true;
+                
+                selectedTile = null;
+                matchedCount += 2;
+                
+                soundManager.playMatch();
+                updatePowerUpCounts();
+                
+                setTimeout(() => {
+                    renderBoard();
+                    updateTilesLeft();
+                    checkWin();
+                }, 500);
+            } else {
+                // Simboli diversi
+                const prevTileEl = document.querySelector(`[data-id="${selectedTile.id}"]`);
+                prevTileEl.classList.remove('selected');
+                selectedTile = tile;
+                tileEl.classList.add('selected');
+                soundManager.playWrong();
+            }
+        }
+
+        function updateTilesLeft() {
+            const remaining = tiles.filter(t => !t.matched).length;
+            document.getElementById('tilesLeft').textContent = remaining;
+        }
+
+        function checkWin() {
+            if (tiles.every(t => t.matched)) {
+                stopTimer();
+                
+                // Carica progressi
+                const progress = loadProgress();
+                const level = levels.find(l => l.id === currentLevel);
+                
+                // Calcola stelle guadagnate
+                const stars = calculateStars(level, elapsedSeconds, shuffleCount);
+                
+                // Aggiorna i progressi del livello corrente
+                if (!progress[currentLevel].bestTime || elapsedSeconds < progress[currentLevel].bestTime) {
+                    progress[currentLevel].bestTime = elapsedSeconds;
+                }
+                if (stars > progress[currentLevel].stars) {
+                    progress[currentLevel].stars = stars;
+                }
+                
+                // Sblocca il prossimo livello
+                const nextLevelId = currentLevel + 1;
+                if (nextLevelId <= levels.length && progress[nextLevelId]) {
+                    progress[nextLevelId].unlocked = true;
+                }
+                
+                // Salva i progressi
+                saveProgress(progress);
+                
+                // Aggiorna statistiche globali
+                updateStats(true, currentLevel, elapsedSeconds, stars);
+                
+                soundManager.playVictory();
+                createConfetti();
+                setTimeout(() => {
+                    const minutes = Math.floor(elapsedSeconds / 60);
+                    const seconds = elapsedSeconds % 60;
+                    const timeString = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+                    document.getElementById('finalTime').textContent = timeString;
+                    
+                    // Mostra le stelle guadagnate
+                    const starsDisplay = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+                    document.getElementById('starsEarned').textContent = starsDisplay;
+                    
+                    // Mostra info sui rimescolamenti
+                    const shuffleInfo = document.getElementById('shuffleInfo');
+                    if (shuffleCount === 0) {
+                        shuffleInfo.textContent = '🌟 Perfetto! Nessun rimescolamento usato!';
+                        shuffleInfo.style.color = '#4ecdc4';
+                    } else if (shuffleCount === 1) {
+                        shuffleInfo.textContent = '🔄 1 rimescolamento usato';
+                        shuffleInfo.style.color = '#666';
+                    } else {
+                        shuffleInfo.textContent = `🔄 ${shuffleCount} rimescolamenti usati`;
+                        shuffleInfo.style.color = '#666';
+                    }
+                    
+                    document.getElementById('winMessage').classList.add('show');
+                }, 300);
+            }
+        }
+
+        function createConfetti() {
+            const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#ffd700', '#ff69b4', '#00ff00', '#ff1493'];
+            for (let i = 0; i < 50; i++) {
+                setTimeout(() => {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * window.innerWidth + 'px';
+                    confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.animationDelay = Math.random() * 0.5 + 's';
+                    confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                    document.body.appendChild(confetti);
+                    
+                    setTimeout(() => confetti.remove(), 3500);
+                }, i * 30);
+            }
+        }
+
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(elapsedSeconds / 60);
+            const seconds = elapsedSeconds % 60;
+            const timeString = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            document.getElementById('timer').textContent = timeString;
+        }
+
+        // ========================================
+        // POWER-UPS
+        // ========================================
+        
+        // Aggiorna contatori power-ups nell'UI
+        function updatePowerUpCounts() {
+            // Suggerimenti sono illimitati - non aggiorniamo
+            document.getElementById('undoCount').textContent = undoLeft;
+            
+            // Solo undo può essere disabilitato
+            document.getElementById('undoBtn').disabled = (undoLeft <= 0 || gameHistory.length === 0);
+        }
+
+        // Power-up: Suggerimento (ILLIMITATO)
+        function useHint() {
+            if (isPaused) return;
+            
+            soundManager.playTileClick();
+            showHint();
+        }
+
+        // Power-up: Annulla ultima mossa
+        function useUndo() {
+            if (isPaused) return;
+            
+            if (undoLeft <= 0) {
+                alert('❌ Hai esaurito gli annullamenti per questo livello!');
+                return;
+            }
+            
+            if (gameHistory.length === 0) {
+                alert('❌ Nessuna mossa da annullare!');
+                return;
+            }
+
+            undoLeft--;
+            const lastMove = gameHistory.pop();
+            
+            // Ripristina le tessere
+            const tile1 = tiles.find(t => t.id === lastMove.tile1Id);
+            const tile2 = tiles.find(t => t.id === lastMove.tile2Id);
+            
+            if (tile1 && tile2) {
+                tile1.matched = false;
+                tile2.matched = false;
+                matchedCount -= 2;
+                
+                renderBoard();
+                updateTilesLeft();
+                updatePowerUpCounts();
+                soundManager.playTileClick();
+            }
+        }
+
+        // Power-up: Pausa/Riprendi
+        function togglePause() {
+            isPaused = !isPaused;
+            const overlay = document.getElementById('pauseOverlay');
+            const btn = document.getElementById('pauseBtn');
+            
+            if (isPaused) {
+                stopTimer();
+                overlay.classList.add('show');
+                btn.classList.add('paused');
+                btn.textContent = '▶️ Riprendi';
+                pauseUsed = true;
+            } else {
+                startTimer();
+                overlay.classList.remove('show');
+                btn.classList.remove('paused');
+                btn.textContent = '⏸️ Pausa';
+            }
+        }
+
+        // Mostra un suggerimento
+        function showHint() {
+            // Rimuovi eventuali suggerimenti precedenti
+            document.querySelectorAll('.tile.hint').forEach(el => {
+                el.classList.remove('hint');
+            });
+
+            // Trova tutte le tessere libere
+            const freeTiles = tiles.filter(t => !t.matched && isTileFree(t));
+            
+            // Cerca una coppia corrispondente
+            for (let i = 0; i < freeTiles.length; i++) {
+                for (let j = i + 1; j < freeTiles.length; j++) {
+                    if (freeTiles[i].symbol === freeTiles[j].symbol) {
+                        // Trovata una coppia! Evidenziala
+                        const tile1El = document.querySelector(`[data-id="${freeTiles[i].id}"]`);
+                        const tile2El = document.querySelector(`[data-id="${freeTiles[j].id}"]`);
+                        
+                        if (tile1El && tile2El) {
+                            tile1El.classList.add('hint');
+                            tile2El.classList.add('hint');
+                            
+                            // Rimuovi il suggerimento dopo 3 secondi
+                            setTimeout(() => {
+                                tile1El.classList.remove('hint');
+                                tile2El.classList.remove('hint');
+                            }, 3000);
+                            
+                            return; // Mostra solo una coppia
+                        }
+                    }
+                }
+            }
+            
+            // Nessuna mossa disponibile
+            if (confirm('Nessuna mossa disponibile!\nVuoi rimescolare le tessere? (+30 secondi di penalità)')) {
+                shuffleTiles(true);
+            }
+        }
+
+        function hasAvailableMoves() {
+            // Trova tutte le tessere libere
+            const freeTiles = tiles.filter(t => !t.matched && isTileFree(t));
+            
+            // Cerca una coppia corrispondente
+            for (let i = 0; i < freeTiles.length; i++) {
+                for (let j = i + 1; j < freeTiles.length; j++) {
+                    if (freeTiles[i].symbol === freeTiles[j].symbol) {
+                        return true;
+                    }
+                }
+            }
+            
+            return false;
+        }
+
+        function checkAvailableMoves() {
+            const shuffleBtn = document.getElementById('shuffleBtn');
+            if (!hasAvailableMoves() && tiles.some(t => !t.matched)) {
+                shuffleBtn.disabled = false;
+            } else {
+                shuffleBtn.disabled = true;
+            }
+        }
+
+        function shuffleTiles(skipConfirm = false) {
+            if (!skipConfirm && !confirm('Vuoi rimescolare le tessere rimanenti?\nVerranno aggiunti 30 secondi al tuo tempo.')) {
+                return;
+            }
+
+            // Aggiungi penalità di 30 secondi
+            elapsedSeconds += 30;
+            shuffleCount++;
+            updateTimerDisplay();
+
+            // Suono rimescolamento
+            soundManager.playShuffle();
+
+            // Rimuovi tutte le selezioni
+            selectedTile = null;
+            document.querySelectorAll('.tile.selected, .tile.hint').forEach(el => {
+                el.classList.remove('selected', 'hint');
+            });
+
+            // Raccogli SOLO i simboli delle tessere non abbinate
+            const remainingSymbols = [];
+            for (let i = 0; i < tiles.length; i++) {
+                if (!tiles[i].matched) {
+                    remainingSymbols.push(tiles[i].symbol);
+                }
+            }
+            
+            console.log('Simboli prima del rimescolamento:', remainingSymbols.slice());
+            
+            // Mescola i simboli usando Fisher-Yates shuffle
+            for (let i = remainingSymbols.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const temp = remainingSymbols[i];
+                remainingSymbols[i] = remainingSymbols[j];
+                remainingSymbols[j] = temp;
+            }
+            
+            console.log('Simboli dopo il rimescolamento:', remainingSymbols.slice());
+            
+            // Riassegna i simboli mescolati
+            let symbolIndex = 0;
+            for (let i = 0; i < tiles.length; i++) {
+                if (!tiles[i].matched) {
+                    tiles[i].symbol = remainingSymbols[symbolIndex];
+                    symbolIndex++;
+                }
+            }
+
+            // Animazione di flip per le tessere
+            const board = document.getElementById('board');
+            board.style.opacity = '0.3';
+            
+            setTimeout(() => {
+                // Svuota completamente il board
+                board.innerHTML = '';
+                
+                // Ridisegna tutto da zero
+                renderBoard();
+                
+                // Ritorna alla visibilità normale
+                board.style.opacity = '1';
+                board.style.transition = 'opacity 0.3s';
+                
+                // Mostra messaggio di penalità
+                showPenaltyMessage();
+            }, 300);
+        }
+
+        function showPenaltyMessage() {
+            const message = document.createElement('div');
+            message.style.cssText = `
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                background: #ff6b6b;
+                color: white;
+                padding: 20px 40px;
+                border-radius: 10px;
+                font-size: 24px;
+                font-weight: bold;
+                z-index: 2000;
+                box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+                animation: fadeInOut 2s forwards;
+            `;
+            message.textContent = '⏱️ +30 secondi di penalità!';
+            document.body.appendChild(message);
+
+            setTimeout(() => {
+                message.remove();
+            }, 2000);
+
+            // Aggiungi l'animazione CSS se non esiste
+            if (!document.getElementById('fadeInOutStyle')) {
+                const style = document.createElement('style');
+                style.id = 'fadeInOutStyle';
+                style.textContent = `
+                    @keyframes fadeInOut {
+                        0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+                        20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+                        80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+                        100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+        }
+
+        // Mostra la schermata di selezione livelli
+        function showLevelSelection() {
+            document.getElementById('levelSelection').style.display = 'block';
+            document.getElementById('gameScreen').style.display = 'none';
+            renderLevels();
+            updateTilePreview();
+        }
+
+        // Aggiorna l'anteprima delle tessere
+        function updateTilePreview() {
+            const tileSetValue = document.getElementById('tileSet').value;
+            const symbols = symbolSets[tileSetValue];
+            const preview = symbols.slice(0, 5).join(' ');
+            const previewEl = document.getElementById('tilePreview');
+            
+            // Riattiva l'animazione rimuovendo e riaggiungendo l'elemento
+            previewEl.style.animation = 'none';
+            setTimeout(() => {
+                previewEl.textContent = preview;
+                previewEl.style.animation = 'tilePreviewChange 0.3s ease-out';
+            }, 10);
+        }
+
+        // Renderizza i livelli
+        function renderLevels() {
+            const progress = loadProgress();
+            const grid = document.getElementById('levelsGrid');
+            grid.innerHTML = '';
+
+            levels.forEach(level => {
+                const card = document.createElement('div');
+                const levelProgress = progress[level.id];
+                
+                // Aggiungi classe di difficoltà
+                const difficultyClass = 'difficulty-' + level.difficulty.toLowerCase();
+                card.className = 'level-card ' + difficultyClass;
+                if (!levelProgress.unlocked) {
+                    card.className += ' locked';
+                }
+
+                const stars = '⭐'.repeat(levelProgress.stars) + '☆'.repeat(3 - levelProgress.stars);
+                
+                card.innerHTML = `
+                    <h3>${level.name}</h3>
+                    <div class="level-number">${level.id}</div>
+                    <div class="stars">${stars}</div>
+                    <div class="difficulty">${level.difficulty}</div>
+                    ${levelProgress.bestTime ? `<div style="font-size: 12px; margin-top: 5px;">Migliore: ${formatTime(levelProgress.bestTime)}</div>` : ''}
+                    ${!levelProgress.unlocked ? '<div style="margin-top: 10px;">🔒 Bloccato</div>' : ''}
+                `;
+
+                if (levelProgress.unlocked) {
+                    card.onclick = () => startLevel(level.id);
+                }
+
+                grid.appendChild(card);
+            });
+        }
+
+        // Inizia un livello
+        function startLevel(levelId) {
+            currentLevel = levelId;
+            gameMode = document.getElementById('gameMode').value;
+            currentTileSet = document.getElementById('tileSet').value;
+            
+            const level = levels.find(l => l.id === levelId);
+            const modeText = gameMode === 'simple' ? '🟢 Semplice' : '🔵 Classico';
+            
+            // Ottieni il nome del set di tessere
+            const tileSetNames = {
+                mahjong: '🀄 Mahjong',
+                numbers: '🔢 Numeri',
+                fruits: '🍎 Frutta',
+                animals: '🐶 Animali',
+                hearts: '❤️ Cuori',
+                flags: '🏳️ Bandiere',
+                zodiac: '♈ Zodiaco',
+                emoji: '😀 Emoji',
+                shapes: '🔷 Forme',
+                music: '🎵 Musica',
+                weather: '☀️ Meteo',
+                food: '🍕 Cibo',
+                sport: '⚽ Sport',
+                nature: '🌸 Natura'
+            };
+            
+            document.getElementById('currentLevelInfo').textContent = `Livello ${level.id}: ${level.name} - ${modeText} - ${tileSetNames[currentTileSet]}`;
+            document.getElementById('levelSelection').style.display = 'none';
+            document.getElementById('gameScreen').style.display = 'flex';
+            newGame();
+        }
+
+        // Torna alla selezione livelli
+        function backToLevels() {
+            stopTimer();
+            document.getElementById('winMessage').classList.remove('show');
+            showLevelSelection();
+        }
+
+        // Passa al prossimo livello
+        function nextLevel() {
+            const nextLevelId = currentLevel + 1;
+            if (nextLevelId <= levels.length) {
+                document.getElementById('winMessage').classList.remove('show');
+                startLevel(nextLevelId);
+            } else {
+                // Hai completato tutti i livelli!
+                alert('🎉 Complimenti Bubetta! Hai completato tutti i livelli! 🎉');
+                backToLevels();
+            }
+        }
+
+        // Resetta i progressi
+        function resetProgress() {
+            if (confirm('Vuoi davvero cancellare tutti i progressi?')) {
+                localStorage.removeItem('mahjongProgress');
+                showLevelSelection();
+            }
+        }
+
+        // Formatta il tempo
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Gestione audio
+        function toggleSound() {
+            const enabled = soundManager.toggle();
+            const btn = document.getElementById('soundBtn');
+            btn.textContent = enabled ? '🔊 Suoni' : '🔇 Suoni';
+            btn.style.opacity = enabled ? '1' : '0.6';
+            
+            // Animazione feedback
+            btn.style.animation = 'soundPulse 0.3s ease-out';
+            setTimeout(() => {
+                btn.style.animation = '';
+            }, 300);
+            
+            // Suono di test quando si attiva
+            if (enabled) {
+                soundManager.playTileClick();
+            }
+        }
+
+        // Avvia il gioco
+        loadStats(); // Carica statistiche all'avvio
+        showLevelSelection();
+
+        // Ridisegna il board quando la finestra viene ridimensionata
+        window.addEventListener('resize', () => {
+            if (tiles.length > 0) {
+                renderBoard();
+            }
+        });
+    </script>
+
+    <!-- Overlay Pausa -->
+    <div class="pause-overlay" id="pauseOverlay">
+        <div class="pause-content">
+            <h2>⏸️ Gioco in Pausa</h2>
+            <p style="color: #666; margin-bottom: 20px;">Il tempo è fermo</p>
+            <button onclick="togglePause()" style="font-size: 18px; padding: 15px 30px;">▶️ Riprendi</button>
+        </div>
+    </div>
+
+</body>
+</html>
